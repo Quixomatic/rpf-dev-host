@@ -120,6 +120,20 @@ function showMessages(msgs: unknown): void {
     }
 }
 
+/**
+ * What rpf needs to route an instance's server call (real route or staged run): its instance id → the component it
+ * runs and the options it renders with. rpf strips it before anything reaches the instance's real routes.
+ * @param infos the instances of one request
+ * @returns instanceId → { id, uid, options }
+ */
+export function instanceMeta(
+    infos: InstanceInfo[]
+): Record<string, { id: string; uid: string; options: Record<string, unknown> }> {
+    const out: Record<string, { id: string; uid: string; options: Record<string, unknown> }> = {};
+    for (const i of infos) out[i.instanceId] = { id: i.instanceId, uid: i.uniqueId, options: i.options || {} };
+    return out;
+}
+
 /* ---------------- On-load batch ---------------- */
 
 let queue: { info: InstanceInfo; resolve: () => void }[] = [];
@@ -191,6 +205,9 @@ async function flush(): Promise<void> {
                             : i.instanceId
                     ),
                     context: callContext(infos[0]),
+                    // For rpf only (stripped before the instance): which component each instance runs and with which
+                    // options, so a changed or new server.js can run staged (D5).
+                    meta: instanceMeta(infos),
                 }),
             });
             result = await res.json();
@@ -317,6 +334,8 @@ export function useServer(options: UseServerOptions = {}) {
                     embed: i.embed
                         ? { path: i.embed.path, keys: i.embed.keys, options: i.embed.options, token: i.embed.token }
                         : undefined,
+                    // For rpf only (stripped before the instance), see instanceMeta.
+                    meta: instanceMeta([i])[i.instanceId],
                 }),
             });
             const j: any = await res.json().catch(() => null);

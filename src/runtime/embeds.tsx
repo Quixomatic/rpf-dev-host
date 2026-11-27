@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { boot } from './host.ts';
 import { ComponentBoundary } from './render.tsx';
-import { InstanceContext, ServerError, callContext, seedInit, type InstanceInfo } from './server.ts';
+import { InstanceContext, ServerError, callContext, instanceMeta, seedInit, type InstanceInfo } from './server.ts';
 import { useInViewOnce } from './panels-tabs.tsx';
 
 /**
@@ -188,6 +188,7 @@ async function fetchModel(
                 },
             ],
             context: callContext(parent),
+            meta: instanceMeta([info]),
         }),
     });
     const j: any = await res.json().catch(() => null);
