@@ -469,7 +469,9 @@ try {
         });
         check('tabs: open activates the opened tab', !!t, await slot('tabs'));
         observe('tabs.urlAfterOpen', await settledPath());
-        observe('tabs.cursorAfterOpen', (await snap()).history.cursor - c0);
+        // The isolated context has never seen tab params: the first tab write replaces (concepts/page-tabs.md).
+        const c1 = (await snap()).history.cursor; // read after settledPath above
+        check('tabs: the first tab write in a fresh browser replaces (support not known yet)', c1 === c0, { c0, c1 });
         await page.evaluate(() => (window as any).__RPC__.tabs.open('b2', 'item:a1'));
         t = await until(async () => {
             const x = await slot('tabs');
@@ -477,6 +479,8 @@ try {
         });
         observe('tabs.listAfterChild', t && t.list);
         observe('tabs.urlAfterChild', await settledPath());
+        const c2 = (await snap()).history.cursor;
+        check('tabs: once support is known, opening a tab pushes', c2 === c1 + 1, { c1, c2 });
         await page.evaluate(() => (window as any).__RPC__.tabs.close('item:a1'));
         await page.waitForTimeout(800);
         t = await slot('tabs');
@@ -715,8 +719,12 @@ try {
             20000
         );
         check('editors: both engines load and mount', !!ready, await slot('editors'));
-        // isCodeEngineLoaded / isRichTextEngineLoaded as each host reports them (compared, not asserted).
-        observe('editors.engineFlags', await slot('editors').then((x: any) => x && [x.codeEngine, x.rteEngine]));
+        const flags = await slot('editors');
+        check(
+            'editors: isCodeEngineLoaded / isRichTextEngineLoaded report the loaded engines',
+            flags && flags.codeEngine === true && flags.rteEngine === true,
+            flags
+        );
         await page.locator('[data-rpc-editor="code"] .cm-content').first().click();
         await page.keyboard.press('End');
         await page.waitForTimeout(300);

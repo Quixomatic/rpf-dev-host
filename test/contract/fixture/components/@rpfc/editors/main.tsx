@@ -16,8 +16,13 @@ export default function Editors() {
     w.__RPC__.editors = {
         code,
         html,
-        codeEngine: isCodeEngineLoaded(),
-        rteEngine: isRichTextEngineLoaded(),
+        // Read when the suite asks (getters): the component doesn't re-render when an engine chunk loads.
+        get codeEngine() {
+            return isCodeEngineLoaded();
+        },
+        get rteEngine() {
+            return isRichTextEngineLoaded();
+        },
         saved: data ? data.saved || null : null,
     };
     return (

@@ -58,8 +58,28 @@ export function tabDomId(key: string, part: 'tab' | 'panel' = 'tab'): string {
 import { metaStore, setTabMeta } from './tabs-meta.ts';
 const TabsContext = React.createContext<any>(null);
 const TabContent = React.createContext<any>(null);
-/** A tab operation wrote the URL on this page load (useTabs().supported turns true). */
-let tabsWritten = false;
+/**
+ * Whether the site route carries the tab params, as the real host learns it (concepts/page-tabs.md "Before the site
+ * route has the params"): known once a URL has held tab state, remembered per browser under the same key.
+ */
+const SUPPORT_KEY = 'x_312987_portal.tabs.params';
+let tabsSupported: boolean | null = (() => {
+    try {
+        return localStorage.getItem(SUPPORT_KEY) === '1' ? true : null;
+    } catch {
+        return null;
+    }
+})();
+/** Records that the URL held tab params (the dev host's route always can once written). */
+function markTabsSupported(): void {
+    if (tabsSupported) return;
+    tabsSupported = true;
+    try {
+        localStorage.setItem(SUPPORT_KEY, '1');
+    } catch {
+        // Private mode: known for this page load only.
+    }
+}
 
 /**
  * The page's tab set: static tabs + opened tabs from the URL params `tab` / `tabs` / `tabArgs`. Deeper opens push
@@ -108,12 +128,17 @@ export function useTabs(
     const defaultKey = options.defaultKey || (statics[0] && statics[0].key) || '';
     const active = list.some((t) => t.key === raw.tab) ? raw.tab : defaultKey;
     // The default tab is never written: an absent tab param means the page's default (concepts/page-tabs.md).
-    const write = (tab: string, tabs: string[], replace: boolean, args?: Record<string, string> | string) => {
-        tabsWritten = true;
-        return navigate(
+    if (raw.tab || raw.tabs) markTabsSupported();
+    // Until support is known, a write that only changes the tabs replaces (no dead Back step on a route without the
+    // params), as the real host does; afterwards the history rules apply.
+    const write = async (tab: string, tabs: string[], replace: boolean, args?: Record<string, string> | string) => {
+        const unknown = tabsSupported !== true;
+        const ok = await navigate(
             { tab: tab && tab !== defaultKey ? tab : null, tabs, tabArgs: args ?? null } as NavigateOptions,
-            { replace }
+            { replace: replace || unknown }
         );
+        if (ok && (tabs.length || (tab && tab !== defaultKey))) markTabsSupported();
+        return ok;
     };
     const openedKeys = () => (raw.tabs ? raw.tabs.split(',').filter(Boolean) : []);
     const api: any = {
@@ -123,7 +148,7 @@ export function useTabs(
         defaultKey,
         args: Object.fromEntries(new URLSearchParams(raw.tabArgs)),
         // Known once the URL has held tab state (here it always can, after the first write), as on the real host.
-        supported: raw.tab || raw.tabs || tabsWritten ? true : null,
+        supported: raw.tab || raw.tabs || tabsSupported ? true : null,
         invalid,
         async open(desc: any, o: any = {}) {
             const key =

@@ -16,7 +16,7 @@ import { clearInitCache } from './runtime/server.ts';
 import { DevApp, problemsStore } from './shell/app.tsx';
 import { installAgentHooks } from './runtime/agent.ts';
 import { ensureThemeFonts } from './kit-shims/fonts.ts';
-import { hasShadowInputs, normalizeShadowToken, shadowDeclarations } from './runtime/shadows.ts';
+import { hasShadowInputs, normalizeShadowToken, shadowDeclarations } from '../../forge-core/src/dev/shadows.ts';
 import { setWidgetWrapper } from './registry.ts';
 import { makeEmbeddable } from './runtime/embeds.tsx';
 
