@@ -96,6 +96,8 @@ export function useComponentModule(uid: string | null): {
 
 interface BoundaryProps {
     label: string;
+    /** Embeds: `(error, retry) => ReactNode` instead of the default placeholder. */
+    fallback?: (error: Error, retry: () => void) => React.ReactNode;
     children?: React.ReactNode;
 }
 
@@ -110,6 +112,8 @@ export class ComponentBoundary extends React.Component<BoundaryProps, { error: E
         console.error(`[rpf dev] ${this.props.label}:`, error);
     }
     render() {
+        if (this.state.error && this.props.fallback)
+            return this.props.fallback(this.state.error, () => this.setState({ error: null }));
         if (this.state.error)
             return (
                 <div

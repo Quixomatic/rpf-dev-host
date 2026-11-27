@@ -14,6 +14,9 @@ import { initHistory, writeTitle } from './runtime/portal.tsx';
 import { syncEntry } from './runtime/navigate.tsx';
 import { clearInitCache } from './runtime/server.ts';
 import { DevApp, problemsStore } from './shell/app.tsx';
+import { ensureThemeFonts } from './kit-shims/fonts.ts';
+import { setWidgetWrapper } from './registry.ts';
+import { makeEmbeddable } from './runtime/embeds.tsx';
 
 /**
  * The dev host entry (served at /__rpf/host/boot.js). Registers the host modules, builds the shadow root with its
@@ -56,6 +59,11 @@ async function refreshBoot(root: ShadowRoot): Promise<DevBoot> {
     host.boot = b;
     styleNode(root, 'data-rp-theme', root.querySelector('style[data-rp-sheet]')).textContent = themeCss(b);
     styleNode(root, 'data-rp-sheet').textContent = await (await get(b.sheet)).text();
+    // The theme's curated web fonts (from the instance, through rpf's cache).
+    if (b.theme) {
+        ensureThemeFonts(b.theme.tokens);
+        ensureThemeFonts(b.theme.tokensDark);
+    }
     problemsStore.set(b.problems);
     bootStore.set(b);
     return b;
@@ -68,6 +76,7 @@ async function main(): Promise<void> {
     provide('react/jsx-runtime', JsxRuntime as any);
     provide('react/jsx-dev-runtime', JsxRuntime as any);
     provide('@portal/runtime', runtimeModule);
+    setWidgetWrapper(makeEmbeddable);
     for (const [spec, load] of Object.entries(KIT_LOADERS)) provideLazy(spec, load);
     for (const [spec, load] of Object.entries(UTILITY_LOADERS)) provideLazy(spec, load);
 

@@ -76,6 +76,7 @@ export function SidePanelRegion(props: {
     maxWidth?: number;
     resizable?: boolean;
     rail?: boolean;
+    minMainWidth?: number;
     showTitle?: boolean;
     className?: string;
     openClassName?: string;
@@ -98,13 +99,25 @@ export function SidePanelRegion(props: {
     }, [current && current.key]);
     const panel = current || shown;
     const open = !!current;
-    const variant = props.variant || 'push';
+    // Push only: when pushing would leave main narrower than minMainWidth, the panel opens as an overlay.
+    const asideRef = React.useRef<HTMLElement | null>(null);
+    const [rowWidth, setRowWidth] = React.useState(0);
+    React.useLayoutEffect(() => {
+        const row = asideRef.current && asideRef.current.parentElement;
+        if (!row || typeof ResizeObserver !== 'function') return;
+        const ro = new ResizeObserver((entries) => setRowWidth(entries[0].contentRect.width));
+        ro.observe(row);
+        return () => ro.disconnect();
+    });
+    const asked = props.variant || 'push';
     const min = props.minWidth || 280;
     const max = props.maxWidth || 720;
     const [drag, setDrag] = React.useState<number | null>(null);
     const [, bump] = React.useReducer((x: number) => x + 1, 0);
     const base = panel ? savedWidth(panel.key) || parseInt(panel.width, 10) || props.width || 400 : props.width || 400;
     const width = Math.max(min, Math.min(max, drag !== null ? drag : base));
+    const variant =
+        asked === 'push' && rowWidth > 0 && rowWidth - width < (props.minMainWidth ?? 560) ? 'overlay' : asked;
     const panelInfo = React.useMemo(() => (panel ? { key: panel.key, args: sp.args } : undefined), [panel, sp.args]);
 
     if (!panel) {
@@ -222,6 +235,7 @@ export function SidePanelRegion(props: {
     } as React.CSSProperties;
     return (
         <aside
+            ref={asideRef}
             role="complementary"
             aria-label={sp.title || panel.title}
             aria-hidden={open ? 'false' : 'true'}

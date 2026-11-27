@@ -27,6 +27,8 @@ export interface InstanceInfo {
     panel?: { key: string; args: Record<string, string | string[]> };
     /** The page is leaving (off_page). */
     offPage?: () => boolean;
+    /** Embedded instances: the root (placement / layout: / formatter:), the embed path and keys, options, token. */
+    embed?: { root: string; path: string[]; keys: string[]; options: Record<string, unknown>; token: string | null };
 }
 
 export const InstanceContext = React.createContext<InstanceInfo | null>(null);
@@ -60,7 +62,7 @@ const initStore = createStore<Record<string, Record<string, InitEntry>>>({});
 const shown = new Map<string, { key: string; data: Record<string, unknown> | undefined }>();
 
 /** The server-call context: URL params and the record id (read at call time, never subscribing). */
-function callContext(info: InstanceInfo) {
+export function callContext(info: InstanceInfo) {
     const loc = currentLocation();
     const params: Record<string, string | string[]> = { ...loc.params };
     const ctx: Record<string, unknown> = { params, recordId: loc.recordId };
@@ -124,7 +126,13 @@ let queue: { info: InstanceInfo; resolve: () => void }[] = [];
 let scheduled = false;
 
 /** Asks for an instance's on-load data; batched with every other ask in the same tick. */
+/** `${instanceId}|${params key}` of every request queued or in flight: an instance is asked once per params. */
+const inflight = new Set<string>();
+
 function requestInit(info: InstanceInfo): void {
+    const k = keyFor(info);
+    if (inflight.has(k)) return;
+    inflight.add(k);
     queue.push({ info, resolve: () => {} });
     if (scheduled) return;
     scheduled = true;
@@ -138,8 +146,15 @@ async function flush(): Promise<void> {
     queue = [];
     if (!batch.length) return;
     const byPage = new Map<string, InstanceInfo[]>();
-    for (const b of batch) byPage.set(b.info.page, (byPage.get(b.info.page) || []).concat([b.info]));
-    for (const [page, infos] of byPage) {
+    // One batch for the page's placements and one per open side panel (the real host's split): a slow page script
+    // never holds up the panel, and the other way round.
+    for (const b of batch) {
+        const group = b.info.page + (b.info.panel ? '|panel:' + b.info.panel.key : '');
+        byPage.set(group, (byPage.get(group) || []).concat([b.info]));
+    }
+    for (const [group, infos] of byPage) {
+        const page = infos[0].page;
+        void group;
         const pendingKeys = new Map(infos.map((i) => [i.instanceId, keyFor(i)]));
         // A revalidation keeps the shown result (no pending state over ready data).
         initStore.set((s) => {
@@ -162,7 +177,19 @@ async function flush(): Promise<void> {
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
                 body: JSON.stringify({
                     page,
-                    instances: infos.map((i) => i.instanceId),
+                    // Placements go by id; embeds as descriptors under their root.
+                    instances: infos.map((i) =>
+                        i.embed
+                            ? {
+                                  id: i.instanceId,
+                                  placement: i.embed.root,
+                                  path: i.embed.path,
+                                  keys: i.embed.keys,
+                                  options: i.embed.options,
+                                  token: i.embed.token,
+                              }
+                            : i.instanceId
+                    ),
                     context: callContext(infos[0]),
                 }),
             });
@@ -201,6 +228,7 @@ async function flush(): Promise<void> {
                               at: Date.now(),
                           };
                 if (r) showMessages(r.messages);
+                inflight.delete(k);
                 const mine = { ...(next[i.instanceId] || {}) };
                 if (finalKey !== k && mine[k] && mine[k].status === 'pending') delete mine[k];
                 mine[finalKey] = entry;
@@ -276,10 +304,20 @@ export function useServer(options: UseServerOptions = {}) {
             };
             staged.current = {};
             const callKey = keyFor(i);
-            const res = await fetch(`/__rpf/server/execute/${encodeURIComponent(i.instanceId)}`, {
+            // An embed's calls go to its root with an embed body.
+            const target = i.embed ? i.embed.root : i.instanceId;
+            const res = await fetch(`/__rpf/server/execute/${encodeURIComponent(target)}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ page: i.page, action, input: merged, context: callContext(i) }),
+                body: JSON.stringify({
+                    page: i.page,
+                    action,
+                    input: merged,
+                    context: callContext(i),
+                    embed: i.embed
+                        ? { path: i.embed.path, keys: i.embed.keys, options: i.embed.options, token: i.embed.token }
+                        : undefined,
+                }),
             });
             const j: any = await res.json().catch(() => null);
             const body = j && j.result !== undefined ? j.result : j;
@@ -359,7 +397,22 @@ export function useServer(options: UseServerOptions = {}) {
 export const useComponent = useServer;
 
 /** Drops every cached on-load result (usePortalUtils().refresh, remounts). */
+/** Seeds an instance's on-load result from a server-built embed model (no request). */
+export function seedInit(info: InstanceInfo, data: Record<string, unknown>, options?: Record<string, unknown>): void {
+    const k = keyFor(info);
+    const cur = initStore.get()[info.instanceId];
+    if (cur && cur[k] && cur[k].status === 'ready' && cur[k].data === data) return;
+    initStore.set((s) => ({
+        ...s,
+        [info.instanceId]: {
+            ...(s[info.instanceId] || {}),
+            [k]: { status: 'ready', data, options, error: null, key: k, at: Date.now(), staleTime: Infinity },
+        },
+    }));
+}
+
 export function clearInitCache(): void {
+    inflight.clear();
     initStore.set({});
     shown.clear();
 }

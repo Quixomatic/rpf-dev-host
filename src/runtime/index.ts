@@ -50,14 +50,12 @@ import {
     useCellRendererConfig,
     CellRendererConfigProvider,
     useComponentNamespaces,
-    Embed,
-    useEmbeddedWidget,
-    useGetWidget,
     useInViewOnce,
     useRecordWatch,
     useAmbChannel,
     useAmbStatus,
 } from './panels-tabs.tsx';
+import { Embed, useEmbeddedWidget, useGetWidget } from './embeds.tsx';
 import {
     PARAM_OPERATORS,
     PARAM_OPERATOR_LABELS,

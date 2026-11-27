@@ -14,6 +14,7 @@ import {
     type LayoutInfo,
 } from '../runtime/render.tsx';
 import { createStore, useStore } from '../runtime/store.ts';
+import { useScrollRestoration } from '../runtime/portal.tsx';
 
 /**
  * The dev host's page tree: providers, the router (location → page → layout), the layout component with its
@@ -119,6 +120,8 @@ function contentMax(): string {
 /** Renders the layout component (or the bare main region when the portal has no layout). */
 function PortalTree() {
     useRouter();
+    // The host restores the main region's scroll per history entry (history-and-back.md).
+    useScrollRestoration('main');
     const { uid, info } = useLayoutInfo();
     const mod = useComponentModule(uid);
     // Not found (or no access) still renders the layout; the main region is then empty.

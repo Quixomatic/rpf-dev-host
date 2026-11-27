@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { boot, currentLocation, hasRole, inAudience, panelsFor } from './host.ts';
+import { boot, currentLocation, hasRole, host, inAudience, panelsFor } from './host.ts';
 import { rawStore, type PortalLocation } from './location.ts';
 import { backIndex, goBack, historyStore, navigate, syncEntry, type NavigateOptions } from './navigate.tsx';
 import { pageStore } from './render.tsx';
@@ -467,7 +467,69 @@ export function markEntries(match: { table: string; sysId: string }, flags: { go
 }
 
 /** Scroll restoration per entry: later phase (no-op). */
-export function useScrollRestoration(_target: unknown, _key?: string): void {}
+export function useScrollRestoration(target: React.RefObject<Element | null> | 'main', key = 'main'): void {
+    const cursor = useStore(historyStore, (h) => h.cursor);
+    React.useEffect(() => {
+        const el = scrollerOf(target);
+        if (!el) return;
+        const entryKey = historyStore.get().entries[cursor]?.key;
+        const saved = (historyStore.get().entries[cursor]?.scroll || {})[key];
+        // Restore, retrying for up to 1.5 s while content loads; stop as soon as the user scrolls.
+        let userScrolled = false;
+        const onUser = () => {
+            userScrolled = true;
+        };
+        el.addEventListener('wheel', onUser, { passive: true });
+        el.addEventListener('touchstart', onUser, { passive: true });
+        el.addEventListener('keydown', onUser);
+        const t0 = Date.now();
+        let timer = 0 as any;
+        const tryRestore = () => {
+            if (userScrolled || typeof saved !== 'number') return;
+            el.scrollTop = saved;
+            if (Math.abs(el.scrollTop - saved) > 1 && Date.now() - t0 < 1500) timer = setTimeout(tryRestore, 100);
+        };
+        tryRestore();
+        // Remember the position for this entry as the user scrolls.
+        let raf = 0;
+        const onScroll = () => {
+            cancelAnimationFrame(raf);
+            raf = requestAnimationFrame(() =>
+                historyStore.set((h) => {
+                    const i = h.entries.findIndex((e) => e.key === entryKey);
+                    if (i < 0) return h;
+                    const e = h.entries[i];
+                    if ((e.scroll || {})[key] === el.scrollTop) return h;
+                    const entries = h.entries.slice();
+                    entries[i] = { ...e, scroll: { ...(e.scroll || {}), [key]: el.scrollTop } };
+                    return { ...h, entries };
+                })
+            );
+        };
+        el.addEventListener('scroll', onScroll, { passive: true });
+        return () => {
+            clearTimeout(timer);
+            cancelAnimationFrame(raf);
+            el.removeEventListener('scroll', onScroll);
+            el.removeEventListener('wheel', onUser);
+            el.removeEventListener('touchstart', onUser);
+            el.removeEventListener('keydown', onUser);
+        };
+    }, [cursor, target, key]);
+}
+
+/** The element to remember: a ref's element, or for 'main' the nearest scrolling ancestor of the main region. */
+function scrollerOf(target: React.RefObject<Element | null> | 'main'): Element | null {
+    if (target !== 'main') return target && target.current;
+    const root = host.shadow;
+    let el: Element | null = root ? root.querySelector('[data-rp-region="main"]') : null;
+    while (el) {
+        const cs = getComputedStyle(el);
+        if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight) return el;
+        el = el.parentElement;
+    }
+    return root ? root.querySelector('[data-rp-region="main"]')?.parentElement || null : null;
+}
 
 /* ---------------- Side panels ---------------- */
 

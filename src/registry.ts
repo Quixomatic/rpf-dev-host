@@ -18,6 +18,14 @@ const fixed = new Map<string, Namespace>();
 /** Kit / utility modules: lazy loaders, then their namespaces once loaded. */
 const kitLoaders = new Map<string, () => Promise<Namespace>>();
 const kitLoaded = new Map<string, Namespace>();
+/** Wraps a widget's default export as an embeddable component (set by the runtime: runtime/embeds.tsx). */
+let wrapWidget: ((uid: string, Raw: any) => any) | null = null;
+export function setWidgetWrapper(fn: (uid: string, Raw: any) => any): void {
+    wrapWidget = fn;
+}
+/** What OTHER components get when they import a widget: its namespace with the default export wrapped. */
+const importedNs = new Map<string, Namespace>();
+
 /** Record imports per generation: `${gen}|${uid}` → promise of the namespace. */
 const records = new Map<string, Promise<Namespace>>();
 const recordsDone = new Map<string, Namespace>();
@@ -76,7 +84,7 @@ function requireFor(gen: number, from: string) {
         if (f) return f;
         const uid = recordUid(spec);
         if (uid) {
-            const ns = recordsDone.get(`${gen}|${uid}`);
+            const ns = importedNs.get(`${gen}|${uid}`) || recordsDone.get(`${gen}|${uid}`);
             if (ns) return ns;
         }
         throw new Error(`React Portal dev host does not provide "${spec}" (required by ${from})`);
@@ -119,6 +127,15 @@ export function loadComponent(uid: string, gen: number): Promise<Namespace> {
         const exportsObj = mod.factory(requireFor(gen, uid));
         const ns = esm(exportsObj as Namespace);
         recordsDone.set(key, ns);
+        // Importing a widget record gives an embeddable component: only the default export is wrapped.
+        const meta = host.boot && host.boot.components[uid];
+        if (wrapWidget && meta && meta.kind === 'widget' && typeof ns.default === 'function') {
+            const wrapped: Namespace = Object.create(null);
+            for (const k of Object.keys(ns)) wrapped[k] = ns[k];
+            wrapped.default = wrapWidget(uid, ns.default);
+            Object.defineProperty(wrapped, '__esModule', { value: true });
+            importedNs.set(key, wrapped);
+        }
         return ns;
     })();
     records.set(key, p);
@@ -135,4 +152,5 @@ export function loadedComponent(uid: string, gen: number): Namespace | undefined
 export function dropGenerationsBefore(gen: number): void {
     for (const k of Array.from(records.keys())) if (parseInt(k, 10) < gen) records.delete(k);
     for (const k of Array.from(recordsDone.keys())) if (parseInt(k, 10) < gen) recordsDone.delete(k);
+    for (const k of Array.from(importedNs.keys())) if (parseInt(k, 10) < gen) importedNs.delete(k);
 }

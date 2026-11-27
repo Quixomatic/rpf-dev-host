@@ -16,6 +16,7 @@ import {
 import { buildSiteUrl, emptyRaw, normalize, parseSiteUrl } from '../src/runtime/location.ts';
 import { extractCandidates } from '../../forge-core/src/dev/compile.ts';
 import { metaStore, setTabMeta } from '../src/runtime/tabs-meta.ts';
+import { readGck } from '../../forge-core/src/dev/session.ts';
 
 let failures = 0;
 /** One assertion line. */

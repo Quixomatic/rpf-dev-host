@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { boot, host } from './host.ts';
 import { clearInitCache } from './server.ts';
 import { goBack } from './navigate.tsx';
+import { useRecordWatch } from './amb.ts';
 
 /**
  * Data helpers from runtime-api/table-data.md and utilities.md: Table API reads, exposed properties, translated
@@ -71,8 +72,19 @@ const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v.join(',
 export function useRecord(
     table: string,
     sysId: string,
-    options: { fields?: string | string[]; displayValue?: boolean | 'all'; live?: boolean } = {}
+    options: {
+        fields?: string | string[];
+        displayValue?: boolean | 'all';
+        live?: boolean;
+        liveThrottleMs?: number;
+    } = {}
 ) {
+    // live: refetch when the record changes (AMB); a delete marks it deleted.
+    const [deleted, setDeleted] = React.useState(false);
+    useRecordWatch(table, sysId ? `sys_id=${sysId}` : null, (e) => setDeleted(e.operation === 'delete'), {
+        enabled: !!options.live && !!table && !!sysId,
+        debounceMs: options.liveThrottleMs ?? 250,
+    });
     const q = useQuery({
         queryKey: ['rp-record', table, sysId, list(options.fields), String(options.displayValue ?? '')],
         enabled: !!table && !!sysId,
@@ -87,7 +99,7 @@ export function useRecord(
             return r && r.result;
         },
     });
-    return { data: q.data, isLoading: q.isLoading, error: q.error, refetch: q.refetch, deleted: false };
+    return { data: q.data, isLoading: q.isLoading, error: q.error, refetch: q.refetch, deleted };
 }
 
 /** Rows of a table query through the Table API. */
@@ -106,6 +118,10 @@ export function useTableQuery(
         .map((o) => (o.startsWith('-') ? `ORDERBYDESC${o.slice(1)}` : `ORDERBY${o}`))
         .join('^');
     const query = [options.query || '', order].filter(Boolean).join('^');
+    useRecordWatch(table, options.query || '', undefined, {
+        enabled: !!options.live && !!table,
+        debounceMs: (options as any).liveThrottleMs ?? 1000,
+    });
     const q = useQuery({
         queryKey: ['rp-table', table, query, list(options.fields), options.limit, String(options.displayValue ?? '')],
         enabled: !!table,

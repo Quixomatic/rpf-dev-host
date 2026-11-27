@@ -4,7 +4,8 @@ import { boot, genStore, inAudience, panelsFor } from './host.ts';
 import { rawStore } from './location.ts';
 import { navigate, type NavigateOptions } from './navigate.tsx';
 import { PanelContentContext, setPanelTitle, useSidePanel, useSidePanelContent } from './portal.tsx';
-import { PlacementList, pageStore } from './render.tsx';
+import { ComponentBoundary, PlacementList, pageStore, useComponentModule } from './render.tsx';
+import { InstanceContext } from './server.ts';
 import { loadComponent } from '../registry.ts';
 import { createStore, useStore } from './store.ts';
 
@@ -63,7 +64,13 @@ const TabContent = React.createContext<any>(null);
  * history, sideways moves replace, closing the active tab pops (here: replace).
  */
 export function useTabs(
-    options: { static?: TabDescriptor[]; kinds?: Record<string, any>; max?: number; defaultKey?: string } = {}
+    options: {
+        static?: TabDescriptor[];
+        kinds?: Record<string, any>;
+        max?: number;
+        overflow?: 'replace-oldest' | 'refuse';
+        defaultKey?: string;
+    } = {}
 ) {
     const raw = useStore(rawStore, (r) => r);
     const meta = useStore(metaStore, (m) => m);
@@ -118,23 +125,87 @@ export function useTabs(
                           ? makeTabKey(desc.kind, kindOf(desc.kind).keyOf(desc.params || {}))
                           : '');
             if (!key) return false;
-            const keys = openedKeys().filter((k) => k.split('~')[0] !== key);
-            keys.push(o.parent ? `${key}~${o.parent}` : key);
-            return write(o.activate === false ? active : key, keys.slice(-(options.max || 8)), false, o.args);
+            const open = openedKeys();
+            // Already open: activate it.
+            if (open.some((k) => k.split('~')[0] === key)) return api.activate(key, o);
+            const parent = o.parent !== undefined ? o.parent : active;
+            const keys = open.slice();
+            const max = options.max || 8;
+            if (keys.length >= max) {
+                if (options.overflow === 'refuse') return false;
+                // replace-oldest: the oldest opened tab that's clean and not the active one goes.
+                const meta = metaStore.get();
+                const victim = keys.findIndex((k) => {
+                    const kk = k.split('~')[0];
+                    return kk !== active && !(meta[kk] && meta[kk].dirty);
+                });
+                if (victim < 0) return false;
+                keys.splice(victim, 1);
+            }
+            keys.push(parent ? `${key}~${parent}` : key);
+            return write(o.activate === false ? active : key, keys, o.history ? o.history !== 'push' : false, o.args);
         },
-        activate: (key: string, o: any = {}) => write(key, openedKeys(), o.history !== 'push', o.args),
-        async close(key: string) {
-            const keys = openedKeys().filter((k) => k.split('~')[0] !== key && k.split('~')[1] !== key);
+        // Deeper (a descendant of the active tab) pushes; sideways or up replaces.
+        activate: (key: string, o: any = {}) => {
+            const open = openedKeys();
+            let deeper = false;
+            let cur = open.find((k) => k.split('~')[0] === key);
+            while (cur) {
+                const par = cur.split('~')[1];
+                if (!par) break;
+                if (par === active) {
+                    deeper = true;
+                    break;
+                }
+                cur = open.find((k) => k.split('~')[0] === par);
+            }
+            const replace = o.history ? o.history !== 'push' : !deeper;
+            return write(key, open, replace, o.args);
+        },
+        async close(key: string, o: any = {}) {
+            const open = openedKeys();
+            // The tab and every descendant (the drill-down chain below it) close together.
+            const gone = new Set([key]);
+            let grew = true;
+            while (grew) {
+                grew = false;
+                for (const k of open) {
+                    const [kk, par] = k.split('~');
+                    if (par && gone.has(par) && !gone.has(kk)) {
+                        gone.add(kk);
+                        grew = true;
+                    }
+                }
+            }
+            const keys = open.filter((k) => !gone.has(k.split('~')[0]));
             const st = statics.find((t) => t.key === key);
             if (st && st.onClose) st.onClose();
-            return write(active === key ? defaultKey : active, keys, true);
+            // The nearest surviving ancestor becomes active.
+            let next = active;
+            if (gone.has(active)) {
+                const entry = open.find((k) => k.split('~')[0] === key);
+                let par = entry ? entry.split('~')[1] : '';
+                while (par && gone.has(par)) {
+                    const e = open.find((k) => k.split('~')[0] === par);
+                    par = e ? e.split('~')[1] : '';
+                }
+                next = par || defaultKey;
+            }
+            return write(next, keys, o.history ? o.history !== 'push' : true);
         },
         replace: async (oldKey: string, desc: any) => {
             await api.close(oldKey);
             return api.open(desc);
         },
         reset: (o: any = {}) => write(o.activate || defaultKey, (o.keep || []) as string[], true),
-        move: async () => true,
+        move: async (key: string, index: number) => {
+            const keys = openedKeys();
+            const from = keys.findIndex((k) => k.split('~')[0] === key);
+            if (from < 0) return false;
+            const [item] = keys.splice(from, 1);
+            keys.splice(Math.max(0, Math.min(keys.length, index)), 0, item);
+            return write(active, keys, true);
+        },
         setArgs: (args: Record<string, string> | string) => write(active, openedKeys(), true, args),
         setMeta: (key: string, patch: Partial<TabDescriptor>) => setTabMeta(key, patch),
         kindOf,
@@ -161,12 +232,40 @@ export function useTab() {
 /** The active tab (and kept-alive ones, hidden). */
 export function TabOutlet({ className, style }: { className?: string; style?: Record<string, unknown> }) {
     const tabs = React.useContext(TabsContext);
+    // Kept-alive tabs stay mounted (hidden and inert) once shown.
+    const [kept, setKept] = React.useState<string[]>([]);
+    const activeKey = tabs && tabs.activeTab ? tabs.activeTab.key : '';
+    React.useEffect(() => {
+        if (tabs && tabs.activeTab && tabs.activeTab.keepAlive && !kept.includes(activeKey))
+            setKept(kept.concat([activeKey]));
+    }, [activeKey]);
     if (!tabs || !tabs.activeTab) return null;
-    const t = tabs.activeTab;
+    const alive = (tabs.list as TabDescriptor[]).filter(
+        (t) => t.keepAlive && kept.includes(t.key) && t.key !== activeKey
+    );
+    const shown = [tabs.activeTab as TabDescriptor].concat(alive);
     return (
-        <div id={tabDomId(t.key, 'panel')} role="tabpanel" className={className} style={style as React.CSSProperties}>
-            <TabBody key={t.key} tab={t} tabs={tabs} />
-        </div>
+        <>
+            {shown.map((t) => {
+                const isActive = t.key === activeKey;
+                return (
+                    <div
+                        key={t.key}
+                        id={tabDomId(t.key, 'panel')}
+                        role="tabpanel"
+                        className={className}
+                        hidden={!isActive || undefined}
+                        inert={!isActive || undefined}
+                        style={{
+                            ...(style as React.CSSProperties),
+                            ...(isActive ? {} : { visibility: 'hidden', display: 'none' }),
+                        }}
+                    >
+                        <TabBody tab={t} tabs={tabs} />
+                    </div>
+                );
+            })}
+        </>
     );
 }
 
@@ -211,13 +310,45 @@ export function useDesignMode(): boolean {
  * formatter rows yet: a later phase maps formatter records from portal.mjs).
  */
 export function FormatterSlot({
+    componentId,
+    props,
     fallback,
 }: {
     componentId: string;
     props?: Record<string, unknown>;
     fallback?: React.ReactNode;
 }) {
-    return <>{fallback || null}</>;
+    const b = boot();
+    // The record form passes the component's sys_id; the dev host knows components by uniqueId (and their ids).
+    const meta = Object.values(b.components).find((c) => c.id === componentId || c.uniqueId === componentId);
+    const uid = meta ? meta.uniqueId : null;
+    const mod = useComponentModule(uid);
+    const page = useStore(pageStore, (s) => s.path);
+    const info = React.useMemo(
+        () =>
+            meta
+                ? {
+                      instanceId: `formatter:${meta.id || meta.uniqueId}`,
+                      uniqueId: meta.uniqueId,
+                      name: meta.name,
+                      serverMode: meta.serverMode,
+                      options: meta.defaults || {},
+                      page,
+                  }
+                : null,
+        [meta, page]
+    );
+    if (!meta || !info) return <>{fallback || null}</>;
+    if (mod.status !== 'ready' || !mod.ns || typeof mod.ns.default !== 'function')
+        return <>{mod.status === 'error' ? fallback || null : null}</>;
+    const Comp = mod.ns.default as React.ComponentType<any>;
+    return (
+        <InstanceContext.Provider value={info}>
+            <ComponentBoundary label={meta.uniqueId}>
+                <Comp instanceId={info.instanceId} options={info.options} {...(props || {})} />
+            </ComponentBoundary>
+        </InstanceContext.Provider>
+    );
 }
 
 const CellCtx = React.createContext<{ value: any; set: boolean }>({ value: undefined, set: false });
@@ -289,24 +420,7 @@ export function useComponentNamespaces(refs: { id: string; uniqueId: string }[] 
     return { status: state.status, namespaces: state.namespaces, error: state.error };
 }
 
-/* ---------------- Embeds (later) ---------------- */
-
-/** Renders an embedded widget's model (later: needs server-side embed descriptors). */
-export function Embed({ fallback }: { model?: unknown; fallback?: React.ReactNode; [k: string]: unknown }) {
-    return <>{fallback || null}</>;
-}
-
-/** Embedded widget model (later). */
-export function useEmbeddedWidget(_c: unknown, _o?: unknown, _s?: unknown) {
-    return { model: null, previousModel: null, pending: false, error: null, refetch: async () => null };
-}
-
-/** The imperative embed model fetcher (later). */
-export function useGetWidget() {
-    return async () => {
-        throw new Error('Embedded widgets come later in rpf dev');
-    };
-}
+/* Embeds live in embeds.tsx. */
 
 /* ---------------- In view ---------------- */
 
@@ -336,24 +450,5 @@ export function useInViewOnce(
     return [ref, inView];
 }
 
-/* ---------------- Live updates (D3) ---------------- */
-
-/** Record watch: unavailable until the AMB client lands (D3). */
-export function useRecordWatch(table: string, query: string | null, _onChange?: unknown, _o?: unknown) {
-    return {
-        status: 'idle' as const,
-        connection: 'unavailable' as const,
-        channel: `/rw/default/${table}/${query || ''}`,
-        lastEvent: null,
-    };
-}
-
-/** Any AMB channel: unavailable until D3. */
-export function useAmbChannel(_channel: string, _onMessage: unknown, _o?: unknown) {
-    return { status: 'idle' as const, connection: 'unavailable' as const };
-}
-
-/** The AMB connection state. */
-export function useAmbStatus() {
-    return { connection: 'unavailable' as const, resumedAt: null };
-}
+/* Live updates live in amb.ts. */
+export { useRecordWatch, useAmbChannel, useAmbStatus } from './amb.ts';
