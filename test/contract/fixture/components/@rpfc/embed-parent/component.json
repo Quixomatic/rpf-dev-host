@@ -1,0 +1,7 @@
+{
+    "name": "Contract embed parent",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: embeds the child three ways.",
+    "tailwind": true,
+    "serverMode": "on-load"
+}

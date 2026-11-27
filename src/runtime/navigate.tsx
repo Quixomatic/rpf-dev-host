@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { boot, currentLocation, panelsFor, resolvePage } from './host.ts';
+import { boot, currentLocation, matchRoute, panelsFor, resolvePage } from './host.ts';
 import { buildSiteUrl, packQ, rawStore, syncFromWindow, type RawParams } from './location.ts';
 import { createStore, useStore } from './store.ts';
 
@@ -260,9 +260,41 @@ export function useNavigate() {
     return navigate;
 }
 
-/** The tab's navigation history. */
+/**
+ * The tab's navigation history in the public NavEntry shape (history-and-back.md): every entry oldest first with
+ * its `label` (the entry's own title, else the title of the page it shows), the cursor and the epoch.
+ */
 export function useNavHistory() {
-    return useStore(historyStore, (h) => h);
+    const h = useStore(historyStore, (x) => x);
+    return React.useMemo(() => {
+        const b = boot();
+        const entries = h.entries.map((e) => {
+            const path = e.page === '' ? b.portal.homeRoute : e.page;
+            let best: { title: string; score: number } | null = null;
+            for (const p of b.pages) {
+                const m = matchRoute(p.route, path);
+                if (m && (!best || m.score > best.score)) best = { title: p.title, score: m.score };
+            }
+            return {
+                pos: e.pos,
+                key: e.key,
+                identity: e.url,
+                portalSlug: b.portal.slug,
+                page: e.page,
+                params: { table: e.table, sysId: e.sysId, recordId: '', view: '', query: '', q: '' },
+                title: e.title,
+                hintTitle: '',
+                kind: (e.sysId ? 'record' : 'page') as 'page' | 'record',
+                flags: e.flags,
+                scroll: e.scroll,
+                state: e.state,
+                at: e.at,
+                epoch: h.epoch,
+                label: e.title || (best ? best.title : ''),
+            };
+        });
+        return { entries, cursor: h.cursor, epoch: h.epoch };
+    }, [h]);
 }
 
 /* ---------------- <Link> ---------------- */

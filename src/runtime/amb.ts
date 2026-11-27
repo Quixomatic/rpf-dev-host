@@ -125,6 +125,11 @@ async function run(): Promise<void> {
                     minimumVersion: '1.0',
                     supportedConnectionTypes: ['long-polling'],
                     advice: { timeout: 60000, interval: 0 },
+                    // As the shell's client does: without it the instance acks every subscribe at once and never
+                    // runs its record-watch processor, so ACL denials ("403 … create_denied") never arrive and
+                    // denied channels look subscribed. With it the verdict comes as a second /meta/subscribe
+                    // reply (after a provisional one on /glide_amb_sub_command_flow_dummy_channel).
+                    ext: { supportsSubscribeCommandFlow: true },
                 },
             ]);
             const h = hs.find((m) => m.channel === '/meta/handshake');

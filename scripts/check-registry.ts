@@ -46,9 +46,38 @@ for (const [name, v] of Object.entries(devDeps)) {
     if (clean(hostDeps[name]) !== clean(v)) fail(`${name}: dev host pins ${v}, the real host uses ${hostDeps[name]}`);
 }
 
+// The editor engines (the kit's lazy portal-code / portal-rte chunks): every package they import, and the TipTap
+// packages the dev host's tiptap shim re-exports, must be pinned in dev-host at the version the host has installed
+// (several are transitive in the host, e.g. @codemirror/lang-html, so the host's node_modules is the reference).
+const engineSpecs = new Set<string>();
+const pkgOf = (spec: string) =>
+    spec
+        .split('/')
+        .slice(0, spec.startsWith('@') ? 2 : 1)
+        .join('/');
+for (const f of ['portal-code.js', 'portal-rte.js'])
+    for (const m of readFileSync(join(HOST, 'src', f), 'utf8').matchAll(/from '([^'.][^']*)'/g))
+        engineSpecs.add(pkgOf(m[1]));
+for (const m of readFileSync(join(ROOT, 'src', 'kit-shims', 'tiptap.ts'), 'utf8').matchAll(/from '(@[^']+)'/g))
+    engineSpecs.add(pkgOf(m[1]));
+let engines = 0;
+for (const name of engineSpecs) {
+    let installed = '';
+    try {
+        installed = JSON.parse(readFileSync(join(HOST, 'node_modules', name, 'package.json'), 'utf8')).version;
+    } catch {
+        fail(`engine library ${name}: not installed in the real host (packages/portal-host/node_modules)`);
+        continue;
+    }
+    engines++;
+    if (!devDeps[name]) fail(`engine library ${name}: not pinned in dev-host (the real host has ${installed})`);
+    else if (clean(devDeps[name]) !== installed)
+        fail(`engine library ${name}: dev host pins ${devDeps[name]}, the real host has ${installed}`);
+}
+
 console.log(
     bad
         ? `\n${bad} problem(s)`
-        : `registry ok: ${hostSpecs.size} specifiers match; ${shared} shared libraries at the host's versions`
+        : `registry ok: ${hostSpecs.size} specifiers match; ${shared} shared libraries and ${engines} editor engine libraries at the host's versions`
 );
 process.exit(bad ? 1 : 0);

@@ -1,0 +1,7 @@
+{
+    "name": "Contract cells probe",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: the portal's cell renderer rows and kits.",
+    "tailwind": true,
+    "serverMode": "none"
+}

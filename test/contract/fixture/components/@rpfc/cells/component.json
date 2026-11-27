@@ -1,0 +1,11 @@
+{
+    "name": "Contract cells",
+    "kind": "primitive",
+    "description": "rpf dev contract suite fixture: a cell renderer kit with one renderer.",
+    "tailwind": true,
+    "exports": {
+        "cellRenderers": {
+            "badge": { "label": "Contract badge", "types": ["string"] }
+        }
+    }
+}

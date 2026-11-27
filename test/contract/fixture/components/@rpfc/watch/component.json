@@ -1,0 +1,7 @@
+{
+    "name": "Contract record watch",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: record watch on the user's own contract preference.",
+    "tailwind": true,
+    "serverMode": "none"
+}

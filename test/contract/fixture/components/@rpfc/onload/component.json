@@ -1,0 +1,7 @@
+{
+    "name": "Contract on-load",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: on-load data keyed by the params its script reads; input merge order.",
+    "tailwind": true,
+    "serverMode": "on-load"
+}

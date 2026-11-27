@@ -1,0 +1,7 @@
+{
+    "name": "Contract panel body",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: side panel content state and title.",
+    "tailwind": true,
+    "serverMode": "none"
+}

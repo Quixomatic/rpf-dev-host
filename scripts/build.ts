@@ -21,6 +21,8 @@ const HOST = join(REPO, 'packages', 'portal-host');
 const HOST_NM = join(HOST, 'node_modules');
 const ROOT_NM = join(REPO, 'node_modules');
 const SHIMS = join(ROOT, 'src', 'kit-shims');
+/** The kit's two engine wrappers outside components/ui (the only other host files the build may read). */
+const ENGINE_FILES = [join(HOST, 'src', 'portal-code.js'), join(HOST, 'src', 'portal-rte.js')];
 
 /** The first node_modules that has a package (dev-host's own first, then the repo's, then the host's). */
 function pkgDir(name: string): string {
@@ -107,22 +109,31 @@ const result = await esbuild.build({
                         ],
                     };
                 });
-                // The kit's lazily loaded engines (../../portal-charts|code|rte) → the dev host's own modules.
+                // The kit's lazily loaded engines, as lazy chunks of the dev host (bundled like every other host
+                // library, at the host's pinned versions; scripts/check-registry.ts). Charts: the dev host's own
+                // module (Recharts must render with the dev host's React). Code and rich text: the host's generic
+                // engine wrappers (src/portal-code.js, src/portal-rte.js: CodeMirror / TipTap only, no React, no host
+                // runtime), compiled like the kit pieces they belong to.
                 b.onResolve({ filter: /^\.\.\/\.\.\/portal-(charts|code|rte)$/ }, (a) => {
                     if (!a.importer.startsWith(KIT_DIR)) return undefined;
-                    return { path: join(SHIMS, a.path.endsWith('charts') ? 'charts.ts' : 'engines.ts') };
+                    if (a.path.endsWith('charts')) return { path: join(SHIMS, 'charts.ts') };
+                    return { path: join(HOST, 'src', a.path.slice('../../'.length) + '.js') };
                 });
+                // portal-rte.js reads TipTap from the host's pre-bundle; the dev host re-exports the packages.
+                b.onResolve({ filter: /^\.\/vendor\/tiptap$/ }, (a) =>
+                    ENGINE_FILES.includes(a.importer) ? { path: join(SHIMS, 'tiptap.ts') } : undefined
+                );
             },
         },
     ],
 });
 
-// Licensing guard: nothing from the host but its kit folder (and packages in node_modules).
+// Licensing guard: nothing from the host but its kit folder, the two engine wrappers and packages in node_modules.
 const inputs = Object.keys(result.metafile!.inputs);
 const leaked = inputs
     .map((i) => resolve(ROOT, i))
     .filter((p) => p.startsWith(HOST + '\\') || p.startsWith(HOST + '/'))
-    .filter((p) => !p.startsWith(KIT_DIR) && !p.includes('node_modules'));
+    .filter((p) => !p.startsWith(KIT_DIR) && !ENGINE_FILES.includes(p) && !p.includes('node_modules'));
 if (leaked.length) {
     console.error('dev-host build: host source outside the kit reached the bundle:\n  ' + leaked.join('\n  '));
     process.exit(1);
@@ -136,6 +147,7 @@ copyFileSync(join(pkgDir('shadcn'), 'dist', 'tailwind.css'), join(DIST, 'css', '
 const cands = new Set<string>();
 for (const { file } of kitFiles())
     for (const c of extractCandidates(readFileSync(join(KIT_DIR, file), 'utf8'))) cands.add(c);
+for (const f of ENGINE_FILES) for (const c of extractCandidates(readFileSync(f, 'utf8'))) cands.add(c);
 for (const i of inputs) {
     const p = resolve(ROOT, i);
     if (p.startsWith(join(ROOT, 'src')) && /\.(tsx|ts)$/.test(p))

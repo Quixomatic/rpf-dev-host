@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { boot, currentLocation, hasRole, host, inAudience, panelsFor } from './host.ts';
-import { rawStore, type PortalLocation } from './location.ts';
-import { backIndex, goBack, historyStore, navigate, syncEntry, type NavigateOptions } from './navigate.tsx';
+import { boot, currentLocation, hasRole, host, inAudience, matchRoute, panelsFor } from './host.ts';
+import { buildSiteUrl, rawStore, type PortalLocation } from './location.ts';
+import { backIndex, goBack, historyStore, navigate, passGuards, syncEntry, type NavigateOptions } from './navigate.tsx';
 import { pageStore } from './render.tsx';
 import { createStore, useStore } from './store.ts';
 import type { DevMenuItem } from '../protocol.ts';
@@ -78,7 +78,8 @@ export function usePortal() {
                     route: page.route,
                     title: variant ? variant.title : page.title,
                     params,
-                    contentWidth: (variant ? variant.contentWidth : page.contentWidth) || 'inherit',
+                    // The effective width (content-width.md): the page's / variant's own, else the portal default, else 7xl.
+                    contentWidth: effectiveWidth(variant ? variant.contentWidth : page.contentWidth),
                     variant: variant ? { id: variant.id, key: variant.key, name: variant.name } : null,
                 };
             },
@@ -438,20 +439,44 @@ export function useHistoryState<T>(key: string, initial: T): [T, (v: T | ((p: T)
     return [value, set];
 }
 
-/** The Back target for this tab: the previous entry, else home. */
+/** A content width setting resolved: own value unless inherit / empty, else the portal default, else 7xl. */
+function effectiveWidth(own: string | null | undefined): string {
+    const w = String(own || 'inherit');
+    if (w !== 'inherit') return w;
+    const portal = String(((boot().portal.settings || {}) as any).contentWidth || '');
+    return portal && portal !== 'inherit' ? portal : '7xl';
+}
+
+/** An entry's label: its own title, else the title of the page it shows (as useNavHistory labels it). */
+function entryLabel(e: { title: string; page: string }): string {
+    if (e.title) return e.title;
+    const b = boot();
+    const path = e.page === '' ? b.portal.homeRoute : e.page;
+    let best: { title: string; score: number } | null = null;
+    for (const p of b.pages) {
+        const m = matchRoute(p.route, path);
+        if (m && (!best || m.score > best.score)) best = { title: p.title, score: m.score };
+    }
+    return best ? best.title : '';
+}
+
+/** The Back target for this tab: the previous entry, else home (none on the home page itself). */
 export function useBackTarget(opts: { parent?: unknown; fallbackHome?: boolean } = {}) {
     const h = useStore(historyStore, (x) => x);
     const i = backIndex();
     const prev = i >= 0 ? h.entries[i] : null;
-    if (prev)
+    if (prev) {
+        const label = entryLabel(prev);
         return {
             available: true,
-            label: `Back to ${prev.title || 'previous page'}`,
-            title: prev.title,
+            label: label ? `Back to ${label}` : 'Back',
+            title: label,
             source: 'history',
             go: () => goBack(opts),
         };
-    if (opts.fallbackHome === false)
+    }
+    // On the home page there's nowhere to go back to (the real host reports source 'none').
+    if (opts.fallbackHome === false || currentLocation().isHome)
         return { available: false, label: '', title: '', source: 'none', go: async () => false };
     return { available: true, label: 'Back to Home', title: 'Home', source: 'home', go: () => navigate('') };
 }
@@ -564,9 +589,20 @@ function openPanel(key: string, args?: Record<string, string> | string, opts?: {
 }
 
 /** Closes the open panel (Back when the entry below is the same page without it, else replace). */
-function closePanel() {
+/**
+ * Closes the open panel (side-panels.md): goes back when the entry below is the same page without the panel (the
+ * panel was opened by a push), else replaces (a default-opened or carried panel). False when nothing is open.
+ */
+async function closePanel(): Promise<boolean> {
     const cur = rawStore.get();
-    if (!cur.panel || cur.panel === 'none') return Promise.resolve(false);
+    if (!cur.panel || cur.panel === 'none') return false;
+    const h = historyStore.get();
+    const below = h.cursor > 0 ? h.entries[h.cursor - 1] : null;
+    const without = buildSiteUrl({ ...cur, panel: '', panelArgs: '' });
+    if (below && below.url.split('?')[0] === without && (await passGuards())) {
+        history.back();
+        return true;
+    }
     return navigate({ panel: null } as NavigateOptions, { replace: true });
 }
 

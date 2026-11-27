@@ -15,10 +15,11 @@ import {
 } from '../runtime/render.tsx';
 import { createStore, useStore } from '../runtime/store.ts';
 import { useScrollRestoration } from '../runtime/portal.tsx';
+import { DevDock } from './dock.tsx';
 
 /**
  * The dev host's page tree: providers, the router (location → page → layout), the layout component with its
- * regions, the toaster, and rpf's own overlay (problems, a "rpf dev" badge). The tree under the router re-keys on
+ * regions, the toaster, and rpf's diagnostics dock (problems, staging, server calls, record watch, caches). The tree under the router re-keys on
  * the module generation, so a rebuild remounts components while the URL, query cache and UI state stay.
  */
 
@@ -147,80 +148,6 @@ function PortalTree() {
     );
 }
 
-/** rpf's own overlay: compile errors and missing components, plus a small badge. Lives outside the portal tree. */
-function DevOverlay() {
-    const problems = useStore(problemsStore, (p) => p);
-    const [open, setOpen] = React.useState(true);
-    const errors = problems.filter((p) => p.level === 'error');
-    return (
-        <div
-            data-rpf-overlay
-            style={{
-                position: 'fixed',
-                left: 12,
-                bottom: 12,
-                zIndex: 2147483000,
-                font: '12px ui-sans-serif, system-ui',
-                maxWidth: 560,
-            }}
-        >
-            {errors.length && open ? (
-                <div
-                    role="alert"
-                    style={{
-                        background: '#1f1f23',
-                        color: '#fafafa',
-                        borderRadius: 8,
-                        padding: '10px 12px',
-                        marginBottom: 6,
-                        boxShadow: '0 4px 16px #0004',
-                        maxHeight: '40vh',
-                        overflow: 'auto',
-                    }}
-                >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-                        <strong style={{ color: '#f87171' }}>
-                            {errors.length} problem{errors.length === 1 ? '' : 's'}
-                        </strong>
-                        <button
-                            type="button"
-                            onClick={() => setOpen(false)}
-                            style={{ color: '#aaa', background: 'none', border: 0, cursor: 'pointer' }}
-                        >
-                            hide
-                        </button>
-                    </div>
-                    {errors.map((p, i) => (
-                        <div key={i} style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>
-                            <span style={{ color: '#93c5fd' }}>{p.component}</span>
-                            {p.file
-                                ? ` ${p.file}${p.line ? ':' + p.line + (p.column ? ':' + p.column : '') : ''}`
-                                : ''}{' '}
-                            {p.message}
-                        </div>
-                    ))}
-                </div>
-            ) : null}
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                title="rpf dev: a local preview with live instance data"
-                style={{
-                    background: errors.length ? '#b91c1c' : '#18181b',
-                    color: '#fff',
-                    border: 0,
-                    borderRadius: 999,
-                    padding: '3px 10px',
-                    opacity: 0.85,
-                    cursor: 'pointer',
-                }}
-            >
-                rpf dev{errors.length ? ` · ${errors.length}` : ''}
-            </button>
-        </div>
-    );
-}
-
 /** The whole page: providers, the generation-keyed portal tree, the toaster and the overlay. */
 export function DevApp() {
     const gen = useStore(genStore, (g) => g);
@@ -238,7 +165,7 @@ export function DevApp() {
                 <PortalTree key={gen} />
             </div>
             <Toaster />
-            <DevOverlay />
+            <DevDock problems={problemsStore} />
         </QueryClientProvider>
     );
 }

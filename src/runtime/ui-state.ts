@@ -10,7 +10,7 @@ import { host } from './host.ts';
 /* ---------------- Theme mode ---------------- */
 
 type Mode = 'light' | 'dark' | 'system';
-const THEME_KEY = () => `rp-theme:${host.boot ? host.boot.portal.slug : ''}`;
+const THEME_KEY = () => 'rp-theme';
 
 function readMode(): Mode {
     try {
@@ -39,6 +39,11 @@ function applyTheme(): void {
     }
 }
 themeStore.subscribe(applyTheme);
+// One choice per origin, synced across tabs (runtime-api/theme.md: localStorage['rp-theme']).
+if (typeof window !== 'undefined')
+    window.addEventListener('storage', (e) => {
+        if (e.key === THEME_KEY()) themeStore.set((s) => ({ ...s, theme: readMode() }));
+    });
 
 /** Reads the stored mode once the portal slug is known. */
 export function initTheme(): void {

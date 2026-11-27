@@ -58,6 +58,8 @@ export function tabDomId(key: string, part: 'tab' | 'panel' = 'tab'): string {
 import { metaStore, setTabMeta } from './tabs-meta.ts';
 const TabsContext = React.createContext<any>(null);
 const TabContent = React.createContext<any>(null);
+/** A tab operation wrote the URL on this page load (useTabs().supported turns true). */
+let tabsWritten = false;
 
 /**
  * The page's tab set: static tabs + opened tabs from the URL params `tab` / `tabs` / `tabArgs`. Deeper opens push
@@ -105,8 +107,14 @@ export function useTabs(
     const list = statics.concat(opened);
     const defaultKey = options.defaultKey || (statics[0] && statics[0].key) || '';
     const active = list.some((t) => t.key === raw.tab) ? raw.tab : defaultKey;
-    const write = (tab: string, tabs: string[], replace: boolean, args?: Record<string, string> | string) =>
-        navigate({ tab, tabs, tabArgs: args ?? null } as NavigateOptions, { replace });
+    // The default tab is never written: an absent tab param means the page's default (concepts/page-tabs.md).
+    const write = (tab: string, tabs: string[], replace: boolean, args?: Record<string, string> | string) => {
+        tabsWritten = true;
+        return navigate(
+            { tab: tab && tab !== defaultKey ? tab : null, tabs, tabArgs: args ?? null } as NavigateOptions,
+            { replace }
+        );
+    };
     const openedKeys = () => (raw.tabs ? raw.tabs.split(',').filter(Boolean) : []);
     const api: any = {
         list,
@@ -114,7 +122,8 @@ export function useTabs(
         activeTab: list.find((t) => t.key === active) || null,
         defaultKey,
         args: Object.fromEntries(new URLSearchParams(raw.tabArgs)),
-        supported: true,
+        // Known once the URL has held tab state (here it always can, after the first write), as on the real host.
+        supported: raw.tab || raw.tabs || tabsWritten ? true : null,
         invalid,
         async open(desc: any, o: any = {}) {
             const key =

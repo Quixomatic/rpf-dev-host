@@ -1,0 +1,7 @@
+{
+    "name": "Contract editors",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: CodeMirror and TipTap fields and a save.",
+    "tailwind": true,
+    "serverMode": "on-load"
+}

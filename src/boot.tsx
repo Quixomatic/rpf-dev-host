@@ -14,7 +14,9 @@ import { initHistory, writeTitle } from './runtime/portal.tsx';
 import { syncEntry } from './runtime/navigate.tsx';
 import { clearInitCache } from './runtime/server.ts';
 import { DevApp, problemsStore } from './shell/app.tsx';
+import { installAgentHooks } from './runtime/agent.ts';
 import { ensureThemeFonts } from './kit-shims/fonts.ts';
+import { hasShadowInputs, normalizeShadowToken, shadowDeclarations } from './runtime/shadows.ts';
 import { setWidgetWrapper } from './registry.ts';
 import { makeEmbeddable } from './runtime/embeds.tsx';
 
@@ -37,9 +39,12 @@ function themeCss(b: DevBoot): string {
     if (!t) return '';
     const decl = (o: Record<string, string>) =>
         Object.entries(o || {})
-            .map(([k, v]) => `--${k}: ${v};`)
+            .map(([k, v]) => `--${k}: ${normalizeShadowToken(k, String(v))};`)
             .join(' ');
-    return `:host { ${decl(t.tokens)} }\n${t.tokensDark ? `:host(.dark) { ${decl(t.tokensDark)} }\n` : ''}${t.css || ''}`;
+    // A theme with any shadow input gets every shadow size derived from the inputs (concepts/themes.md).
+    const shadows =
+        hasShadowInputs(t.tokens) || hasShadowInputs(t.tokensDark) ? ' ' + shadowDeclarations(true).join(' ') : '';
+    return `:host { ${decl(t.tokens)}${shadows} }\n${t.tokensDark ? `:host(.dark) { ${decl(t.tokensDark)} }\n` : ''}${t.css || ''}`;
 }
 
 /** A <style> in the shadow root, found or created by its data attribute. */
@@ -70,6 +75,8 @@ async function refreshBoot(root: ShadowRoot): Promise<DevBoot> {
 }
 
 async function main(): Promise<void> {
+    // Agent hooks first: console errors and server calls of the very first render are recorded too.
+    installAgentHooks();
     provide('react', React as any);
     provide('react-dom', ReactDOM as any);
     provide('react-dom/client', ReactDOMClient as any);

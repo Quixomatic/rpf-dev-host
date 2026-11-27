@@ -1,0 +1,7 @@
+{
+    "name": "Contract probe",
+    "kind": "widget",
+    "description": "rpf dev contract suite: publishes runtime hook snapshots and actions on window.__RPC__.",
+    "tailwind": true,
+    "serverMode": "none"
+}

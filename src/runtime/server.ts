@@ -435,3 +435,20 @@ export function clearInitCache(): void {
     initStore.set({});
     shown.clear();
 }
+
+/**
+ * The on-load cache for diagnostics: per instance, how many param sets it holds and their states.
+ * @returns [{ id, entries, ready, pending, error }]
+ */
+export function initCacheSummary(): { id: string; entries: number; ready: number; pending: number; error: number }[] {
+    return Object.entries(initStore.get()).map(([id, byKey]) => {
+        const list = Object.values(byKey);
+        return {
+            id,
+            entries: list.length,
+            ready: list.filter((e) => e.status === 'ready').length,
+            pending: list.filter((e) => e.status === 'pending').length,
+            error: list.filter((e) => e.status === 'error').length,
+        };
+    });
+}

@@ -1,0 +1,7 @@
+{
+    "name": "Contract links",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: one Link per documented prop combination.",
+    "tailwind": true,
+    "serverMode": "none"
+}

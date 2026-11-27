@@ -1,0 +1,7 @@
+{
+    "name": "Contract title",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: document title and entry labels.",
+    "tailwind": true,
+    "serverMode": "none"
+}

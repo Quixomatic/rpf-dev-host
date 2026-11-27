@@ -1,0 +1,7 @@
+{
+    "name": "Contract embed child",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: an embedded instance reporting itself.",
+    "tailwind": true,
+    "serverMode": "on-load"
+}

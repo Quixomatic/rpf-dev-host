@@ -1,0 +1,7 @@
+{
+    "name": "Contract tabs",
+    "kind": "widget",
+    "description": "rpf dev contract suite fixture: page tabs, static and opened.",
+    "tailwind": true,
+    "serverMode": "none"
+}
