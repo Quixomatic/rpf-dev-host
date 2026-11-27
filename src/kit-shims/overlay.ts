@@ -1,0 +1,2 @@
+/** Kit alias of `#/runtime/overlay`: the dev host's overlay container. */
+export { usePortalContainer } from '../runtime/ui-state.ts';

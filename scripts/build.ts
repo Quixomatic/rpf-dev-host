@@ -1,0 +1,174 @@
+/**
+ * Builds the dev host into dist/ (served by `rpf dev` at /__rpf/host/): boot.js plus code-split chunks (React, the
+ * runtime, each kit module and library loaded lazily), the kit's CSS dependencies, kit-candidates.json (the kit's
+ * Tailwind classes for the portal sheet) and kit-manifest.json (kit files + hashes, for drift checks).
+ *
+ * Licensing guard (plan §12): the only files allowed from packages/portal-host are src/components/ui/*. Any other
+ * host source reaching the bundle fails the build.
+ *
+ *   bun run build
+ */
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import * as esbuild from 'esbuild';
+import { KIT_DIR, REPO, ROOT, kitFiles, kitSpecifiers } from './kit.ts';
+import { extractCandidates } from '../../forge-core/src/dev/compile.ts';
+
+const DIST = join(ROOT, 'dist');
+const HOST = join(REPO, 'packages', 'portal-host');
+const HOST_NM = join(HOST, 'node_modules');
+const ROOT_NM = join(REPO, 'node_modules');
+const SHIMS = join(ROOT, 'src', 'kit-shims');
+
+/** The first node_modules that has a package (dev-host's own first, then the repo's, then the host's). */
+function pkgDir(name: string): string {
+    for (const nm of [join(ROOT, 'node_modules'), ROOT_NM, HOST_NM]) {
+        const d = join(nm, name);
+        if (existsSync(join(d, 'package.json'))) {
+            const pj = JSON.parse(readFileSync(join(d, 'package.json'), 'utf8'));
+            // The host's react / react-dom are a ServiceNow renderer shim: never use them.
+            if (!/react-shim/.test(pj.name)) return d;
+        }
+    }
+    throw new Error(`dev-host build: package ${name} not found (install dev-host's devDependencies)`);
+}
+
+rmSync(DIST, { recursive: true, force: true });
+mkdirSync(join(DIST, 'css'), { recursive: true });
+
+const specs = kitSpecifiers();
+const kitIndex =
+    'export const KIT_LOADERS = {\n' +
+    Object.entries(specs)
+        .map(([spec, files]) => {
+            const imports = files.map((f) => `import(${JSON.stringify(join(KIT_DIR, f).split('\\').join('/'))})`);
+            return files.length === 1
+                ? `  ${JSON.stringify(spec)}: () => ${imports[0]},`
+                : `  ${JSON.stringify(spec)}: () => Promise.all([${imports.join(', ')}]).then((m) => Object.assign({}, ...m)),`;
+        })
+        .join('\n') +
+    '\n};\n';
+
+const SHIM_OF: Record<string, string> = {
+    overlay: 'overlay.ts',
+    'theme-mode': 'theme-mode.ts',
+    sidebar: 'sidebar.ts',
+    fonts: 'fonts.ts',
+    color: 'color.ts',
+};
+
+const t0 = Date.now();
+const result = await esbuild.build({
+    entryPoints: { boot: join(ROOT, 'src', 'boot.tsx') },
+    outdir: DIST,
+    bundle: true,
+    splitting: true,
+    format: 'esm',
+    platform: 'browser',
+    target: 'es2022',
+    minify: true,
+    sourcemap: 'linked',
+    metafile: true,
+    jsx: 'automatic',
+    loader: { '.js': 'jsx' },
+    chunkNames: 'chunks/[name]-[hash]',
+    // React's development build: readable errors and warnings (it's a dev runtime), at ~2x React's size.
+    define: { 'process.env.NODE_ENV': '"development"' },
+    legalComments: 'linked',
+    alias: {
+        react: pkgDir('react'),
+        'react-dom': pkgDir('react-dom'),
+        scheduler: pkgDir('scheduler'),
+    },
+    nodePaths: [join(ROOT, 'node_modules'), ROOT_NM, HOST_NM],
+    logLevel: 'warning',
+    plugins: [
+        {
+            name: 'rpf-dev-host',
+            setup(b) {
+                b.onResolve({ filter: /^rpf:kit$/ }, () => ({ path: 'kit-index', namespace: 'rpf' }));
+                b.onLoad({ filter: /.*/, namespace: 'rpf' }, () => ({
+                    contents: kitIndex,
+                    loader: 'js',
+                    resolveDir: ROOT,
+                }));
+                b.onResolve({ filter: /^#\// }, (a) => {
+                    const m = /^#\/(runtime|components\/ui)\/(.+)$/.exec(a.path);
+                    if (m && m[1] === 'components/ui') {
+                        for (const ext of ['.jsx', '.js'])
+                            if (existsSync(join(KIT_DIR, m[2] + ext))) return { path: join(KIT_DIR, m[2] + ext) };
+                    }
+                    if (m && m[1] === 'runtime' && SHIM_OF[m[2]]) return { path: join(SHIMS, SHIM_OF[m[2]]) };
+                    return {
+                        errors: [
+                            { text: `dev-host: no clean-room module for host import "${a.path}" (from ${a.importer})` },
+                        ],
+                    };
+                });
+                // The kit's lazily loaded engines (../../portal-charts|code|rte) → the dev host's own modules.
+                b.onResolve({ filter: /^\.\.\/\.\.\/portal-(charts|code|rte)$/ }, (a) => {
+                    if (!a.importer.startsWith(KIT_DIR)) return undefined;
+                    return { path: join(SHIMS, a.path.endsWith('charts') ? 'charts.ts' : 'engines.ts') };
+                });
+            },
+        },
+    ],
+});
+
+// Licensing guard: nothing from the host but its kit folder (and packages in node_modules).
+const inputs = Object.keys(result.metafile!.inputs);
+const leaked = inputs
+    .map((i) => resolve(ROOT, i))
+    .filter((p) => p.startsWith(HOST + '\\') || p.startsWith(HOST + '/'))
+    .filter((p) => !p.startsWith(KIT_DIR) && !p.includes('node_modules'));
+if (leaked.length) {
+    console.error('dev-host build: host source outside the kit reached the bundle:\n  ' + leaked.join('\n  '));
+    process.exit(1);
+}
+
+// CSS the portal sheet imports (MIT): tw-animate-css and shadcn's tailwind.css.
+copyFileSync(join(pkgDir('tw-animate-css'), 'dist', 'tw-animate.css'), join(DIST, 'css', 'tw-animate.css'));
+copyFileSync(join(pkgDir('shadcn'), 'dist', 'tailwind.css'), join(DIST, 'css', 'shadcn-tailwind.css'));
+
+// The kit's and the shell's Tailwind classes, for the portal sheet.
+const cands = new Set<string>();
+for (const { file } of kitFiles())
+    for (const c of extractCandidates(readFileSync(join(KIT_DIR, file), 'utf8'))) cands.add(c);
+for (const i of inputs) {
+    const p = resolve(ROOT, i);
+    if (p.startsWith(join(ROOT, 'src')) && /\.(tsx|ts)$/.test(p))
+        for (const c of extractCandidates(readFileSync(p, 'utf8'))) cands.add(c);
+}
+writeFileSync(join(DIST, 'kit-candidates.json'), JSON.stringify(Array.from(cands).sort()));
+
+const hostPkg = JSON.parse(readFileSync(join(HOST, 'package.json'), 'utf8'));
+const files = kitFiles();
+writeFileSync(
+    join(DIST, 'kit-manifest.json'),
+    JSON.stringify(
+        {
+            source: 'packages/portal-host/src/components/ui',
+            hostVersion: hostPkg.version,
+            kitHash: createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16),
+            specifiers: specs,
+            files,
+        },
+        null,
+        2
+    )
+);
+
+const outs = Object.entries(result.metafile!.outputs).filter(([f]) => f.endsWith('.js'));
+const total = outs.reduce((n, [, o]) => n + o.bytes, 0);
+const bootOut = outs.find(([f]) => /boot\.js$/.test(f));
+console.log(
+    `dev-host: ${outs.length} chunks, ${(total / 1024).toFixed(0)} KB total, boot ${(((bootOut && bootOut[1].bytes) || 0) / 1024).toFixed(0)} KB, ${Object.keys(specs).length} kit modules, ${cands.size} kit classes, ${Date.now() - t0} ms`
+);
+console.log(`kit: ${relative(REPO, KIT_DIR)} (${files.length} files)`);
+
+const check = spawnSync(process.execPath, ['run', join(ROOT, 'scripts', 'check-kit.ts')], { stdio: 'inherit' });
+if (check.status !== 0) process.exit(1);
+const reg = spawnSync(process.execPath, ['run', join(ROOT, 'scripts', 'check-registry.ts')], { stdio: 'inherit' });
+if (reg.status !== 0) process.exit(1);
