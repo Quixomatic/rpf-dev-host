@@ -47,4 +47,11 @@ body { font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans
 .st-frame-wrap { display: flex; flex-direction: column; height: 100%; max-width: 100%; flex: none; }
 .st-size { text-align: center; color: var(--muted); font-size: 11px; padding-bottom: 4px; }
 .st-frame { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+/* Narrow (Forge's preview pane, a phone): the panel stacks above the stage instead of beside it. */
+@media (max-width: 900px) {
+  .st-body { flex-direction: column; }
+  .st-side { width: auto; max-height: 42%; border-right: 0; border-bottom: 1px solid var(--border); }
+  .st-stage { padding: 8px; }
+  .st-picker { max-width: 100%; flex: 1 1 100%; }
+}
 `;
