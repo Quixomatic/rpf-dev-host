@@ -24,6 +24,52 @@ const SHIMS = join(ROOT, 'src', 'kit-shims');
 /** The kit's two engine wrappers outside components/ui (the only other host files the build may read). */
 const ENGINE_FILES = [join(HOST, 'src', 'portal-code.js'), join(HOST, 'src', 'portal-rte.js')];
 
+/**
+ * The license notices of every third-party package that reached the bundle. MIT and ISC require the copyright and
+ * license text to travel with copies; esbuild's `.LEGAL.txt` files only keep inline `@license` comments, so this
+ * collects each package's own LICENSE file (by package.json `name` and `version`, from the metafile inputs).
+ * @param inputs the esbuild metafile input paths (relative to the dev-host folder)
+ * @returns the notices file text
+ */
+function thirdPartyNotices(inputs: string[]): string {
+    const pkgs = new Map<string, { name: string; version: string; license: string; text: string }>();
+    for (const i of inputs) {
+        const p = resolve(ROOT, i).split('\\').join('/');
+        const at = p.lastIndexOf('/node_modules/');
+        if (at < 0) continue;
+        const rest = p.slice(at + '/node_modules/'.length).split('/');
+        const dir =
+            p.slice(0, at + '/node_modules/'.length) + (rest[0].startsWith('@') ? rest[0] + '/' + rest[1] : rest[0]);
+        if (pkgs.has(dir) || !existsSync(join(dir, 'package.json'))) continue;
+        const meta = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+        const lic = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license', 'LICENCE', 'license.md'].find((f) =>
+            existsSync(join(dir, f))
+        );
+        const license = typeof meta.license === 'string' ? meta.license : (meta.license && meta.license.type) || '';
+        pkgs.set(dir, {
+            name: meta.name,
+            version: meta.version,
+            license,
+            text: lic
+                ? readFileSync(join(dir, lic), 'utf8').trim()
+                : `(no license file in the package; license: ${license})`,
+        });
+    }
+    // One entry per name@version (a package can sit in several node_modules folders).
+    const seen = new Set<string>();
+    const list = Array.from(pkgs.values())
+        .filter((x) => !seen.has(x.name + '@' + x.version) && seen.add(x.name + '@' + x.version))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    const head = [
+        'Third-party software bundled in the rpf dev host (assets/dev-host).',
+        "The dev host's own code and React Portal's host kit are under the package's MIT license (LICENSE).",
+        '',
+        list.map((x) => `- ${x.name} ${x.version} (${x.license})`).join('\n'),
+        '',
+    ].join('\n');
+    return head + list.map((x) => `\n${'='.repeat(78)}\n${x.name} ${x.version}\n\n${x.text}\n`).join('');
+}
+
 /** The first node_modules that has a package (dev-host's own first, then the repo's, then the host's). */
 function pkgDir(name: string): string {
     for (const nm of [join(ROOT, 'node_modules'), ROOT_NM, HOST_NM]) {
@@ -161,7 +207,8 @@ writeFileSync(
     join(DIST, 'kit-manifest.json'),
     JSON.stringify(
         {
-            source: 'packages/portal-host/src/components/ui',
+            // The host kit folder, named without a repository path (this file ships in the public package).
+            source: 'components/ui',
             hostVersion: hostPkg.version,
             kitHash: createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16),
             specifiers: specs,
@@ -171,6 +218,8 @@ writeFileSync(
         2
     )
 );
+
+writeFileSync(join(DIST, 'THIRD_PARTY_NOTICES.txt'), thirdPartyNotices(inputs));
 
 const outs = Object.entries(result.metafile!.outputs).filter(([f]) => f.endsWith('.js'));
 const total = outs.reduce((n, [, o]) => n + o.bytes, 0);
