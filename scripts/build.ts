@@ -109,7 +109,8 @@ const SHIM_OF: Record<string, string> = {
 
 const t0 = Date.now();
 const result = await esbuild.build({
-    entryPoints: { boot: join(ROOT, 'src', 'boot.tsx') },
+    // boot: the portal page; stage: the component stage's chrome (component workspaces).
+    entryPoints: { boot: join(ROOT, 'src', 'boot.tsx'), stage: join(ROOT, 'src', 'stage', 'main.tsx') },
     outdir: DIST,
     bundle: true,
     splitting: true,

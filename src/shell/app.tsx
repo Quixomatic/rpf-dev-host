@@ -8,6 +8,7 @@ import { syncEntry } from '../runtime/navigate.tsx';
 import { sidebarStore } from '../runtime/ui-state.ts';
 import {
     LayoutContext,
+    Region,
     pageStore,
     useComponentModule,
     ComponentBoundary,
@@ -126,6 +127,7 @@ function PortalTree() {
     const { uid, info } = useLayoutInfo();
     const mod = useComponentModule(uid);
     // Not found (or no access) still renders the layout; the main region is then empty.
+    if (!uid && boot().stage) return <StageFrame />;
     if (!uid) return <div className="p-6 text-sm text-muted-foreground">This portal has no layout.</div>;
     if (mod.status === 'loading') return <div data-rp-loading="layout" />;
     if (mod.status === 'error')
@@ -145,6 +147,19 @@ function PortalTree() {
                 </ComponentBoundary>
             </div>
         </LayoutContext.Provider>
+    );
+}
+
+/**
+ * The component stage's page body: the main region in a padded frame (no layout), or the stage's note when there
+ * is nothing to render (no components, a utility).
+ */
+function StageFrame() {
+    const stage = boot().stage!;
+    return (
+        <div data-rp-stage={stage.component} style={{ padding: '24px', minHeight: '100%', boxSizing: 'border-box' }}>
+            {stage.note ? <p style={{ opacity: 0.7, fontSize: '14px' }}>{stage.note}</p> : <Region name="main" />}
+        </div>
     );
 }
 
