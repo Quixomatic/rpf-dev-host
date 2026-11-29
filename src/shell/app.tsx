@@ -24,7 +24,21 @@ import { DevDock } from './dock.tsx';
  * the module generation, so a rebuild remounts components while the URL, query cache and UI state stay.
  */
 
+/** rpf's problems (compile errors, missing components, staging notices), as the server pushes them. */
 export const problemsStore = createStore<DevProblem[]>([]);
+
+/** Server runs of this page that failed or were skipped (the agent hooks record them from the answers). */
+export const runProblemsStore = createStore<DevProblem[]>([]);
+
+/** Both lists, as the dock and the agent hooks show them. */
+export const allProblemsStore = createStore<DevProblem[]>([]);
+
+/** Recomputes allProblemsStore from its two sources. */
+function mergeProblems(): void {
+    allProblemsStore.set(problemsStore.get().concat(runProblemsStore.get()));
+}
+problemsStore.subscribe(mergeProblems);
+runProblemsStore.subscribe(mergeProblems);
 
 /** Keeps pageStore in sync with the URL (the page on screen). */
 function useRouter(): void {
@@ -180,7 +194,7 @@ export function DevApp() {
                 <PortalTree key={gen} />
             </div>
             <Toaster />
-            <DevDock problems={problemsStore} />
+            <DevDock problems={allProblemsStore} />
         </QueryClientProvider>
     );
 }

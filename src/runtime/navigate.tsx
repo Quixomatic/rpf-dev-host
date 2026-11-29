@@ -68,7 +68,11 @@ historyStore.subscribe(() => {
     }
 });
 
-/** The entry for the current position (creates one on first load). */
+/**
+ * The entry for the current position (creates one on first load).
+ * @param kind how the URL changed
+ * @param title the entry's title, when known
+ */
 export function syncEntry(kind: 'push' | 'replace' | 'pop', title = ''): void {
     const pos = typeof history.state?.position === 'number' ? history.state.position : 0;
     if (history.state?.position === undefined) history.replaceState({ ...(history.state || {}), position: 0 }, '');
@@ -76,16 +80,23 @@ export function syncEntry(kind: 'push' | 'replace' | 'pop', title = ''): void {
     historyStore.set((h) => {
         const entries = h.entries.slice(0, kind === 'push' ? pos : Math.max(h.entries.length, pos + 1));
         const prev = entries[pos];
+        // A replace keeps the entry's title, state and scroll only for the same page and record (a panel or tab
+        // change). A full load lands on position 0 with sessionStorage's entry 0 of another page: carrying its
+        // title made the tab show a stale title ("HRC0000185" on services).
+        const keep =
+            !!prev &&
+            (kind === 'pop' ||
+                (kind === 'replace' && prev.page === loc.page && prev.table === loc.table && prev.sysId === loc.sysId));
         const entry: NavEntry = {
             pos,
             key: prev && kind === 'pop' ? prev.key : Math.random().toString(36).slice(2),
             url: location.pathname + location.search,
             page: loc.page,
-            title: title || (prev && kind !== 'push' ? prev.title : ''),
+            title: title || (keep ? prev.title : ''),
             at: Date.now(),
-            state: prev && kind !== 'push' ? prev.state : {},
-            scroll: prev && kind !== 'push' ? prev.scroll : {},
-            flags: prev && kind !== 'push' ? prev.flags : {},
+            state: keep ? prev.state : {},
+            scroll: keep ? prev.scroll : {},
+            flags: keep ? prev.flags : {},
             table: loc.table,
             sysId: loc.sysId,
         };
@@ -107,7 +118,14 @@ export async function passGuards(): Promise<boolean> {
     return true;
 }
 
-/** While `when` is true, navigate(), <Link> and Back await `confirm()`. */
+/**
+ * While `when` is true, navigate(), <Link> and Back await `confirm()`. Like the portal host's guard
+ * (portal-host nav-history.js), it adds no beforeunload listener: `when` says the guard is armed, not that the form
+ * is dirty (record-form passes `guard !== false` and checks dirtiness inside `confirm`), so a listener here made the
+ * browser ask "Leave site?" on every clean form, and held rpf's agent browser on that dialog.
+ * @param when whether the guard is armed
+ * @param confirm resolves true to leave
+ */
 export function useNavigationGuard(when: boolean, confirm: () => boolean | Promise<boolean>): void {
     const ref = React.useRef({ when, confirm });
     ref.current.when = when;
@@ -124,15 +142,6 @@ export function useNavigationGuard(when: boolean, confirm: () => boolean | Promi
             guards.delete(g as any);
         };
     }, []);
-    // The browser's own unload can only be warned about.
-    React.useEffect(() => {
-        if (!when) return;
-        const h = (e: BeforeUnloadEvent) => {
-            e.preventDefault();
-        };
-        window.addEventListener('beforeunload', h);
-        return () => window.removeEventListener('beforeunload', h);
-    }, [when]);
 }
 
 /* ---------------- Building targets ---------------- */
