@@ -3,7 +3,7 @@ declare module 'rpf:kit' {
     export const KIT_LOADERS: Record<string, () => Promise<Record<string, unknown>>>;
 }
 
-/** Kit files, compiled from packages/portal-host/src/components/ui at build time (plain JSX, untyped). */
+/** Kit files (kit/components/ui, synced from React Portal), compiled at build time (plain JSX, untyped). */
 declare module '#/components/ui/*' {
     export const Toaster: any;
     export const Button: any;
@@ -20,4 +20,10 @@ declare module '#/components/ui/*' {
     export const Sheet: any;
     export const SheetContent: any;
     export const SheetTitle: any;
+}
+
+/** TipTap's package.json (its exports map hides it; the build resolves the file directly): only the version is read. */
+declare module '@tiptap/core/package.json' {
+    const pkg: { version: string };
+    export default pkg;
 }
