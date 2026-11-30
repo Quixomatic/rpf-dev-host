@@ -17,8 +17,6 @@ import { KIT_DIR, KIT_ROOT, ROOT, kitFiles, kitSpecifiers } from './kit.ts';
 import { extractCandidates } from '@quixomatic/rpf-core/dev/compile.ts';
 
 const DIST = join(ROOT, 'dist');
-/** The workspace root's node_modules (pnpm's hoisted layout puts every package there). */
-const ROOT_NM = join(ROOT, '..', 'node_modules');
 const SHIMS = join(ROOT, 'src', 'kit-shims');
 /** The kit's two engine wrappers outside components/ui (the only other host files the build may read). */
 const ENGINE_FILES = [join(KIT_ROOT, 'portal-code.js'), join(KIT_ROOT, 'portal-rte.js')];
@@ -69,9 +67,9 @@ function thirdPartyNotices(inputs: string[]): string {
     return head + list.map((x) => `\n${'='.repeat(78)}\n${x.name} ${x.version}\n\n${x.text}\n`).join('');
 }
 
-/** The first node_modules that has a package (dev-host's own first, then the workspace root's). */
+/** A package from dev-host's own node_modules (every package the build reads is a devDependency, scheduler too). */
 function pkgDir(name: string): string {
-    for (const nm of [join(ROOT, 'node_modules'), ROOT_NM]) {
+    for (const nm of [join(ROOT, 'node_modules')]) {
         const d = join(nm, name);
         if (existsSync(join(d, 'package.json'))) {
             const pj = JSON.parse(readFileSync(join(d, 'package.json'), 'utf8'));
@@ -130,7 +128,7 @@ const result = await esbuild.build({
         'react-dom': pkgDir('react-dom'),
         scheduler: pkgDir('scheduler'),
     },
-    nodePaths: [join(ROOT, 'node_modules'), ROOT_NM],
+    nodePaths: [join(ROOT, 'node_modules')],
     logLevel: 'warning',
     plugins: [
         {
