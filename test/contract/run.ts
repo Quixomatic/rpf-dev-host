@@ -224,9 +224,7 @@ try {
         base = enter.split('/__rpf/')[0];
         await page.goto(enter);
     } else {
-        const env = readEnv(
-            process.env.RPF_CONTRACT_ENV || join(import.meta.dir, '..', '..', '..', 'rpf-mcp', '.env')
-        );
+        const env = readEnv(process.env.RPF_CONTRACT_ENV || join(import.meta.dir, '..', '..', '..', 'rpf-mcp', '.env'));
         base = (arg('instance') || env.RP_INSTANCE || '').replace(/\/$/, '');
         await page.goto(base + '/login.do', { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('#user_name', { timeout: 30000 });

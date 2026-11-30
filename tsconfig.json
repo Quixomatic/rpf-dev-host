@@ -9,27 +9,13 @@
         "strict": true,
         "skipLibCheck": true,
         "jsx": "react-jsx",
-        "lib": [
-            "ES2022",
-            "DOM",
-            "DOM.Iterable"
-        ],
-        "types": [
-            "bun"
-        ],
+        "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        "types": ["bun"],
         "baseUrl": ".",
         "paths": {
-            "#src/*": [
-                "./src/*"
-            ]
+            "#src/*": ["./src/*"]
         }
     },
-    "include": [
-        "src",
-        "scripts",
-        "test"
-    ],
-    "exclude": [
-        "test/contract/fixture"
-    ]
+    "include": ["src", "scripts", "test"],
+    "exclude": ["test/contract/fixture"]
 }
