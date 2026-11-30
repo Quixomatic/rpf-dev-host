@@ -225,7 +225,7 @@ try {
         await page.goto(enter);
     } else {
         const env = readEnv(
-            process.env.RPF_CONTRACT_ENV || join(import.meta.dir, '..', '..', '..', 'forge-mcp', '.env')
+            process.env.RPF_CONTRACT_ENV || join(import.meta.dir, '..', '..', '..', 'rpf-mcp', '.env')
         );
         base = (arg('instance') || env.RP_INSTANCE || '').replace(/\/$/, '');
         await page.goto(base + '/login.do', { waitUntil: 'domcontentloaded' });

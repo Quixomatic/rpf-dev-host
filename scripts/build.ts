@@ -3,8 +3,8 @@
  * runtime, each kit module and library loaded lazily), the kit's CSS dependencies, kit-candidates.json (the kit's
  * Tailwind classes for the portal sheet) and kit-manifest.json (kit files + hashes, for drift checks).
  *
- * Licensing guard (plan §12): the only files allowed from packages/portal-host are src/components/ui/*. Any other
- * host source reaching the bundle fails the build.
+ * Kit guard: the only files allowed from kit/ (React Portal's host kit, synced) are kit/components/ui/* and the two
+ * engine wrappers. Anything else from kit/ reaching the bundle fails the build.
  *
  *   bun run build
  */
@@ -13,16 +13,15 @@ import { join, relative, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import * as esbuild from 'esbuild';
-import { KIT_DIR, REPO, ROOT, kitFiles, kitSpecifiers } from './kit.ts';
+import { KIT_DIR, KIT_ROOT, ROOT, kitFiles, kitSpecifiers } from './kit.ts';
 import { extractCandidates } from '@quixomatic/rpf-core/dev/compile.ts';
 
 const DIST = join(ROOT, 'dist');
-const HOST = join(REPO, 'packages', 'portal-host');
-const HOST_NM = join(HOST, 'node_modules');
-const ROOT_NM = join(REPO, 'node_modules');
+/** The workspace root's node_modules (pnpm's hoisted layout puts every package there). */
+const ROOT_NM = join(ROOT, '..', 'node_modules');
 const SHIMS = join(ROOT, 'src', 'kit-shims');
 /** The kit's two engine wrappers outside components/ui (the only other host files the build may read). */
-const ENGINE_FILES = [join(HOST, 'src', 'portal-code.js'), join(HOST, 'src', 'portal-rte.js')];
+const ENGINE_FILES = [join(KIT_ROOT, 'portal-code.js'), join(KIT_ROOT, 'portal-rte.js')];
 
 /**
  * The license notices of every third-party package that reached the bundle. MIT and ISC require the copyright and
@@ -70,9 +69,9 @@ function thirdPartyNotices(inputs: string[]): string {
     return head + list.map((x) => `\n${'='.repeat(78)}\n${x.name} ${x.version}\n\n${x.text}\n`).join('');
 }
 
-/** The first node_modules that has a package (dev-host's own first, then the repo's, then the host's). */
+/** The first node_modules that has a package (dev-host's own first, then the workspace root's). */
 function pkgDir(name: string): string {
-    for (const nm of [join(ROOT, 'node_modules'), ROOT_NM, HOST_NM]) {
+    for (const nm of [join(ROOT, 'node_modules'), ROOT_NM]) {
         const d = join(nm, name);
         if (existsSync(join(d, 'package.json'))) {
             const pj = JSON.parse(readFileSync(join(d, 'package.json'), 'utf8'));
@@ -131,13 +130,17 @@ const result = await esbuild.build({
         'react-dom': pkgDir('react-dom'),
         scheduler: pkgDir('scheduler'),
     },
-    nodePaths: [join(ROOT, 'node_modules'), ROOT_NM, HOST_NM],
+    nodePaths: [join(ROOT, 'node_modules'), ROOT_NM],
     logLevel: 'warning',
     plugins: [
         {
             name: 'rpf-dev-host',
             setup(b) {
                 b.onResolve({ filter: /^rpf:kit$/ }, () => ({ path: 'kit-index', namespace: 'rpf' }));
+                // TipTap's exports map hides its package.json (the shim reads the version from it): point at the file.
+                b.onResolve({ filter: /^@tiptap\/core\/package\.json$/ }, () => ({
+                    path: join(pkgDir('@tiptap/core'), 'package.json'),
+                }));
                 b.onLoad({ filter: /.*/, namespace: 'rpf' }, () => ({
                     contents: kitIndex,
                     loader: 'js',
@@ -164,7 +167,7 @@ const result = await esbuild.build({
                 b.onResolve({ filter: /^\.\.\/\.\.\/portal-(charts|code|rte)$/ }, (a) => {
                     if (!a.importer.startsWith(KIT_DIR)) return undefined;
                     if (a.path.endsWith('charts')) return { path: join(SHIMS, 'charts.ts') };
-                    return { path: join(HOST, 'src', a.path.slice('../../'.length) + '.js') };
+                    return { path: join(KIT_ROOT, a.path.slice('../../'.length) + '.js') };
                 });
                 // portal-rte.js reads TipTap from the host's pre-bundle; the dev host re-exports the packages.
                 b.onResolve({ filter: /^\.\/vendor\/tiptap$/ }, (a) =>
@@ -175,14 +178,14 @@ const result = await esbuild.build({
     ],
 });
 
-// Licensing guard: nothing from the host but its kit folder, the two engine wrappers and packages in node_modules.
+// Kit guard: nothing from kit/ but the kit folder and the two engine wrappers.
 const inputs = Object.keys(result.metafile!.inputs);
 const leaked = inputs
     .map((i) => resolve(ROOT, i))
-    .filter((p) => p.startsWith(HOST + '\\') || p.startsWith(HOST + '/'))
+    .filter((p) => p.startsWith(KIT_ROOT + '\\') || p.startsWith(KIT_ROOT + '/'))
     .filter((p) => !p.startsWith(KIT_DIR) && !ENGINE_FILES.includes(p) && !p.includes('node_modules'));
 if (leaked.length) {
-    console.error('dev-host build: host source outside the kit reached the bundle:\n  ' + leaked.join('\n  '));
+    console.error('dev-host build: kit/ files outside the kit reached the bundle:\n  ' + leaked.join('\n  '));
     process.exit(1);
 }
 
@@ -202,7 +205,7 @@ for (const i of inputs) {
 }
 writeFileSync(join(DIST, 'kit-candidates.json'), JSON.stringify(Array.from(cands).sort()));
 
-const hostPkg = JSON.parse(readFileSync(join(HOST, 'package.json'), 'utf8'));
+const hostFacts = JSON.parse(readFileSync(join(KIT_ROOT, 'host-facts.json'), 'utf8'));
 const files = kitFiles();
 writeFileSync(
     join(DIST, 'kit-manifest.json'),
@@ -210,7 +213,7 @@ writeFileSync(
         {
             // The host kit folder, named without a repository path (this file ships in the public package).
             source: 'components/ui',
-            hostVersion: hostPkg.version,
+            hostVersion: hostFacts.hostVersion,
             kitHash: createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16),
             specifiers: specs,
             files,
@@ -228,7 +231,7 @@ const bootOut = outs.find(([f]) => /boot\.js$/.test(f));
 console.log(
     `dev-host: ${outs.length} chunks, ${(total / 1024).toFixed(0)} KB total, boot ${(((bootOut && bootOut[1].bytes) || 0) / 1024).toFixed(0)} KB, ${Object.keys(specs).length} kit modules, ${cands.size} kit classes, ${Date.now() - t0} ms`
 );
-console.log(`kit: ${relative(REPO, KIT_DIR)} (${files.length} files)`);
+console.log(`kit: ${relative(ROOT, KIT_DIR)} (${files.length} files)`);
 
 const check = spawnSync(process.execPath, ['run', join(ROOT, 'scripts', 'check-kit.ts')], { stdio: 'inherit' });
 if (check.status !== 0) process.exit(1);

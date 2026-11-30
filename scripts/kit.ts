@@ -5,12 +5,14 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Where the host kit lives and which module specifiers its files provide (shared by the build and check-kit).
- * The kit is compiled from the host's own folder at build time, never copied into dev-host (plan §3.4).
+ * The kit is React Portal's own folder, copied into kit/ by the TurboForge workspace sync (kit/README.md) and compiled
+ * at build time; it is never edited here.
  */
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const REPO = resolve(ROOT, '..', '..');
-export const KIT_DIR = join(REPO, 'packages', 'portal-host', 'src', 'components', 'ui');
+/** kit/: the synced copy of the host's kit (components/ui, the engine wrappers, types, host-facts.json). */
+export const KIT_ROOT = join(ROOT, 'kit');
+export const KIT_DIR = join(KIT_ROOT, 'components', 'ui');
 
 /** Kit files (sorted) with their sha256. */
 export function kitFiles(): { file: string; sha256: string }[] {

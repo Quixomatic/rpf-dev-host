@@ -38,7 +38,7 @@ function ok(label: string, cond: unknown, detail?: unknown): void {
 }
 
 /* ---------------- Export list vs the d.ts ---------------- */
-const dts = readFileSync(join(import.meta.dir, '..', '..', 'portal-host', 'types', 'portal-runtime.d.ts'), 'utf8');
+const dts = readFileSync(join(import.meta.dir, '..', 'kit', 'types', 'portal-runtime.d.ts'), 'utf8');
 const declared = new Set(Array.from(dts.matchAll(/^\s{4}export (?:function|const) ([A-Za-z_]\w*)/gm), (m) => m[1]));
 // runtime/index.ts imports React components; read its `values` keys statically instead of executing it.
 const idx = readFileSync(join(import.meta.dir, '..', 'src', 'runtime', 'index.ts'), 'utf8');
