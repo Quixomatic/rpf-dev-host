@@ -1,6 +1,6 @@
 {
     "name": "@quixomatic/rpf-dev-host",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "description": "The browser host of `rpf dev`: a React 19 shell implementing the React Portal runtime contract, with the React Portal host kit compiled in. Ships its prebuilt dist/.",
     "keywords": [
         "servicenow",
@@ -48,7 +48,7 @@
         "check:registry": "bun run scripts/check-registry.ts",
         "typecheck": "bunx tsc --noEmit",
         "test": "bun run test/units.ts",
-        "sync:check": "node ../scripts/sync.mjs --check --dest-only --only rpf-dev-host"
+        "sync:check": "node scripts/sync-check.mjs"
     },
     "devDependencies": {
         "@quixomatic/rpf-core": "workspace:*",
