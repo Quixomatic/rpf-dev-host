@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripVertical } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripVertical, MousePointerClick } from 'lucide-react';
 import type { DevProblem } from '../protocol.ts';
 import { bootStore, genStore, host } from '../runtime/host.ts';
 import { initCacheSummary } from '../runtime/server.ts';
@@ -313,6 +313,8 @@ function Drawer({ problems }: { problems: DevProblem[] }) {
 export function DevDock({ problems: store }: { problems: Store<DevProblem[]> }) {
     const problems = useStore(store, (p) => p);
     const gen = useStore(genStore, (g) => g);
+    // In Forge's Preview (an iframe) annotations start from Forge's toolbar; on its own the dock offers them.
+    const standalone = window.parent === window;
     const [dock, setDockState] = React.useState<Dock>(readDock);
     const [open, setOpen] = React.useState(false);
     const [peek, setPeek] = React.useState(false);
@@ -551,6 +553,21 @@ export function DevDock({ problems: store }: { problems: Store<DevProblem[]> }) 
                                 </span>
                             ) : null}
                         </button>
+                        {standalone && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setOpen(false);
+                                    (window as any).__RPF_ANNOTATE__?.start({ mode: 'save' });
+                                }}
+                                aria-label="Annotate the page"
+                                title="Annotate: point at something and describe the change; it is saved to the workspace for your agent (annotation_read)"
+                                data-rpf-dock-annotate=""
+                                className="flex cursor-pointer items-center rounded-full p-[3px] text-muted-foreground hover:bg-muted"
+                            >
+                                <MousePointerClick size={14} />
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={() => {

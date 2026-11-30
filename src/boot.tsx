@@ -15,6 +15,7 @@ import { syncEntry } from './runtime/navigate.tsx';
 import { clearInitCache } from './runtime/server.ts';
 import { DevApp, problemsStore } from './shell/app.tsx';
 import { installAgentHooks } from './runtime/agent.ts';
+import { installAnnotate } from './runtime/annotate.ts';
 import { ensureThemeFonts } from './kit-shims/fonts.ts';
 import { hasShadowInputs, normalizeShadowToken, shadowDeclarations } from '../../forge-core/src/dev/shadows.ts';
 import { setWidgetWrapper } from './registry.ts';
@@ -126,6 +127,8 @@ async function main(): Promise<void> {
 
     ReactDOMClient.createRoot(mount).render(<DevApp />);
     (window as any).__RPF_DEV__ = { host, version: '0.1.0', ready: true };
+    // Preview annotations: Forge's Preview starts them by message; the dock's Annotate without Forge.
+    installAnnotate();
 
     // Rebuilds: a remount re-imports components under the new generation; structure / theme re-read boot.
     const es = new EventSource('/__rpf/events');

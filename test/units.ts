@@ -1,6 +1,7 @@
 /**
  * Pure unit checks of the dev host (no browser): the runtime export list against portal-runtime.d.ts, param
- * conditions, the site URL format, route matching and the class extractor. These tables are public behavior, so
+ * conditions, the site URL format, route matching, the class extractor and the preview annotation's element
+ * resolution (selector, placements, component, styles). These tables are public behavior, so
  * the same cases can run against the real host's exports later (plan §10).
  *
  *   bun run test/units.ts
@@ -17,6 +18,17 @@ import { buildSiteUrl, emptyRaw, normalize, parseSiteUrl } from '../src/runtime/
 import { extractCandidates } from '../../forge-core/src/dev/compile.ts';
 import { metaStore, setTabMeta } from '../src/runtime/tabs-meta.ts';
 import { readGck } from '../../forge-core/src/dev/session.ts';
+import {
+    describeElement,
+    findPlacement,
+    parentAcross,
+    portalContext,
+    reactComponentName,
+    selectorFor,
+    styleLines,
+    type ElementLike,
+    type PlacementSources,
+} from '../src/runtime/annotate-context.ts';
 
 let failures = 0;
 /** One assertion line. */
@@ -86,6 +98,183 @@ ok('home route is home', normalize({ ...emptyRaw('sp'), pageId: 'home' }, 'home'
 const c = extractCandidates(`<div className="grid h-(--rp-shell-header,3.5rem) sm:block! data-[x=y]:flex" />`);
 for (const want of ['grid', 'h-(--rp-shell-header,3.5rem)', 'sm:block!', 'data-[x=y]:flex'])
     ok(`extracts ${want}`, c.includes(want), c);
+
+/* ---------------- Preview annotations: element resolution (annotate-context.ts) ---------------- */
+/** A fake element: tag, attributes, children; children's parents are linked by el(). */
+type Fake = ElementLike & { kids: Fake[]; attrs: Record<string, string> };
+function el(tag: string, attrs: Record<string, string> = {}, kids: Fake[] = []): Fake {
+    const n: Fake = {
+        tagName: tag.toUpperCase(),
+        id: attrs.id || '',
+        attrs,
+        kids,
+        parentElement: null,
+        parentNode: null,
+        children: kids,
+        getAttribute: (k: string) => (k in attrs ? attrs[k]! : null),
+    };
+    for (const k of kids) {
+        k.parentElement = n;
+        k.parentNode = n;
+    }
+    return n;
+}
+const button = el('button', { class: 'inline-flex h-8 px-3' });
+const span2 = el('span');
+const card = el('div', { 'data-rp-placement': 'local:placement:page:home/card', 'data-rp-widget': 'acme/card' }, [
+    el('div', {}, [el('span'), span2, button]),
+]);
+const grid = el('div', { 'data-rp-placement': 'local:placement:page:home/grid', 'data-rp-widget': 'grid' }, [
+    el('div', { 'data-rp-region': 'cells' }, [card]),
+]);
+const main = el('main', { 'data-rp-region': 'main' }, [grid]);
+const mount = el('div', { class: 'rp-dev-mount' }, [main]);
+// The mount is the top of rp-dev-portal's shadow root: its parentNode is the root, whose host is the custom element.
+const portalHost = el('rp-dev-portal');
+mount.parentNode = { host: portalHost };
+const embedHost = el('div', { 'data-rp-embed': 'e1', 'data-rp-component': 'acme/kpi' }, [el('p')]);
+const embedded = embedHost.kids[0]!;
+el('header', { 'data-rp-placement': 'sys1', 'data-rp-widget': 'app-header' }, [embedHost]);
+
+const annotateSources: PlacementSources = {
+    portal: {
+        header: [{ id: 'sys1', unit: 'placement:portal/header', key: 'header', component: 'app-header' } as any],
+    },
+    page: {
+        main: [
+            {
+                id: 'local:placement:page:home/grid',
+                unit: 'placement:page:home/grid',
+                key: 'grid',
+                component: 'grid',
+                children: {
+                    cells: [
+                        {
+                            id: 'local:placement:page:home/card',
+                            unit: 'placement:page:home/card',
+                            key: 'card',
+                            component: 'acme/card',
+                        } as any,
+                    ],
+                },
+            } as any,
+        ],
+    },
+    panels: [],
+    components: {
+        'acme/card': { name: 'Acme card', kind: 'widget', source: 'workspace' },
+        grid: { name: 'Grid', kind: 'block', source: 'library' },
+        'app-header': { name: 'App header', kind: 'widget', source: 'library' },
+    },
+};
+
+ok(
+    'annotate selector: anchored at the placement root, nth-of-type where siblings share a tag',
+    selectorFor(span2) === '[data-rp-placement="local:placement:page:home/card"] > div > span:nth-of-type(2)',
+    selectorFor(span2)
+);
+ok(
+    'annotate selector: a single child of its tag needs no index',
+    selectorFor(button) === '[data-rp-placement="local:placement:page:home/card"] > div > button',
+    selectorFor(button)
+);
+ok(
+    'annotate selector: the placement root itself',
+    selectorFor(card) === '[data-rp-placement="local:placement:page:home/card"]'
+);
+ok('annotate selector: a region anchors too', selectorFor(card.parentElement as Fake) === '[data-rp-region="cells"]');
+ok(
+    'annotate selector: quotes are escaped',
+    selectorFor(el('div', { 'data-rp-placement': 'a"b' })) === '[data-rp-placement="a\\"b"]'
+);
+ok('annotate selector: a React id is no anchor', !selectorFor(el('div', { id: ':r1:' })).includes('#'));
+ok(
+    'annotate selector: a UI kit id is no anchor either (base-ui-_r_5_)',
+    !selectorFor(el('a', { id: 'base-ui-_r_5_' })).includes('#') &&
+        selectorFor(el('a', { id: 'cases-tab' })) === '#cases-tab'
+);
+
+ok('annotate: the parent across the shadow root is its host', parentAcross(mount) === portalHost);
+const annotateCtx = portalContext(button, annotateSources);
+ok(
+    'annotate context: the innermost placement with unit, name, region (the block zone) and scope',
+    annotateCtx?.placement?.unit === 'placement:page:home/card' &&
+        annotateCtx.placement.name === 'Acme card' &&
+        annotateCtx.placement.region === 'cells' &&
+        annotateCtx.placement.scope === 'block',
+    annotateCtx
+);
+ok(
+    'annotate context: the block around it, region main, page scope',
+    annotateCtx?.within.length === 1 &&
+        annotateCtx.within[0]!.unit === 'placement:page:home/grid' &&
+        annotateCtx.within[0]!.region === 'main' &&
+        annotateCtx.within[0]!.scope === 'page',
+    annotateCtx?.within
+);
+ok(
+    'annotate context: kind and source from the components',
+    annotateCtx?.kind === 'widget' && annotateCtx.source === 'workspace'
+);
+const portalCtx = portalContext(embedded, annotateSources);
+ok(
+    'annotate context: a portal-wide placement and the embed it sits in',
+    portalCtx?.placement?.scope === 'portal' &&
+        portalCtx.placement.region === 'header' &&
+        portalCtx.embed === 'acme/kpi',
+    portalCtx
+);
+const unknownCtx = portalContext(
+    el('div', { 'data-rp-placement': 'gone', 'data-rp-widget': 'acme/card' }),
+    annotateSources
+);
+ok(
+    'annotate context: a placement the structure lacks still names its component',
+    unknownCtx?.placement?.component === 'acme/card' &&
+        unknownCtx.placement.name === 'Acme card' &&
+        unknownCtx.placement.unit === null,
+    unknownCtx
+);
+ok('annotate context: outside any placement is null', portalContext(el('p'), annotateSources) === null);
+ok(
+    'annotate findPlacement: by id in the portal regions',
+    findPlacement('sys1', annotateSources)?.unit === 'placement:portal/header'
+);
+
+ok('annotate describe: tag and the first two classes', describeElement(button) === 'button.inline-flex.h-8');
+const fiber = {
+    type: 'div',
+    return: { type: { name: 'ComponentBoundary' }, return: { type: function AcmeCard() {}, return: null } },
+};
+ok(
+    'annotate react component: the nearest named one, wrappers skipped',
+    reactComponentName({ __reactFiber$abc: fiber }) === 'AcmeCard'
+);
+ok('annotate react component: none without a fiber', reactComponentName({}) === null);
+const computed: Record<string, string> = {
+    display: 'flex',
+    position: 'static',
+    width: '120px',
+    height: '32px',
+    margin: '0px',
+    padding: '0px 12px',
+    color: 'rgb(255, 255, 255)',
+    'background-color': 'rgba(0, 0, 0, 0)',
+    'border-width': '0px',
+    'border-style': 'none',
+    'border-color': 'rgb(0, 0, 0)',
+    'border-radius': '6px',
+    opacity: '1',
+};
+const styleText = styleLines((p) => computed[p] || '');
+ok(
+    'annotate styles: what is set; defaults and a border color without a border left out',
+    styleText.includes('display: flex') &&
+        styleText.includes('padding: 0px 12px') &&
+        styleText.includes('border-radius: 6px') &&
+        !/position|margin|background-color|border-color|opacity/.test(styleText),
+    styleText
+);
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);
