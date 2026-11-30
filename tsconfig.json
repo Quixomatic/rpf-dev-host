@@ -9,18 +9,27 @@
         "strict": true,
         "skipLibCheck": true,
         "jsx": "react-jsx",
-        "lib": ["ES2022", "DOM", "DOM.Iterable"],
-        "types": ["bun"],
-        "typeRoots": ["../rpforge/node_modules/@types", "../../node_modules/@types"],
+        "lib": [
+            "ES2022",
+            "DOM",
+            "DOM.Iterable"
+        ],
+        "types": [
+            "bun"
+        ],
         "baseUrl": ".",
         "paths": {
-            "react": ["../../node_modules/@types/react"],
-            "react-dom/client": ["../../node_modules/@types/react-dom/client"],
-            "react-dom": ["../../node_modules/@types/react-dom"],
-            "react/jsx-runtime": ["../../node_modules/@types/react/jsx-runtime"],
-            "*": ["./node_modules/*", "../portal-host/node_modules/*", "../../node_modules/*"]
+            "#src/*": [
+                "./src/*"
+            ]
         }
     },
-    "include": ["src", "scripts", "test"],
-    "exclude": ["test/contract/fixture"]
+    "include": [
+        "src",
+        "scripts",
+        "test"
+    ],
+    "exclude": [
+        "test/contract/fixture"
+    ]
 }

@@ -1,21 +1,57 @@
 {
-    "name": "@quixomatic/dev-host",
+    "name": "@quixomatic/rpf-dev-host",
     "version": "0.1.0",
-    "private": true,
-    "description": "The clean-room dev host of `rpf dev`: a React 19 shell implementing @portal/runtime from its public contract, plus the host kit compiled from packages/portal-host/src/components/ui. Never published on its own; rpf bundles its build.",
-    "type": "module",
+    "description": "The browser host of `rpf dev`: a React 19 shell implementing the React Portal runtime contract, with the React Portal host kit compiled in. Ships its prebuilt dist/.",
+    "keywords": [
+        "servicenow",
+        "react-portal",
+        "rpf",
+        "dev-server"
+    ],
     "license": "MIT",
+    "author": "TurboForge LLC",
+    "homepage": "https://github.com/Quixomatic/rpf-dev-host#readme",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Quixomatic/rpf-dev-host.git"
+    },
+    "bugs": {
+        "url": "https://github.com/Quixomatic/rpf-dev-host/issues"
+    },
+    "type": "module",
+    "publishConfig": {
+        "access": "public",
+        "provenance": true
+    },
     "engines": {
         "node": ">=24"
     },
+    "exports": {
+        "./package.json": "./package.json",
+        "./dist/*": "./dist/*",
+        "./src/*": "./src/*"
+    },
+    "imports": {
+        "#src/*": "./src/*"
+    },
+    "files": [
+        "dist",
+        "src",
+        "kit",
+        "LICENSE",
+        "README.md",
+        "CHANGELOG.md"
+    ],
     "scripts": {
         "build": "bun run scripts/build.ts",
         "check:kit": "bun run scripts/check-kit.ts",
         "check:registry": "bun run scripts/check-registry.ts",
         "typecheck": "bunx tsc --noEmit",
-        "test": "bun run test/units.ts"
+        "test": "bun run test/units.ts",
+        "sync:check": "node ../scripts/sync.mjs --check --dest-only --only rpf-dev-host"
     },
     "devDependencies": {
+        "@quixomatic/rpf-core": "workspace:*",
         "@base-ui/react": "1.9.0",
         "@codemirror/autocomplete": "6.20.4",
         "@codemirror/commands": "6.11.1",
