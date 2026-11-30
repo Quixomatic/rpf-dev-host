@@ -1,4 +1,4 @@
-import type { DevPlacement } from '../protocol.ts';
+import type { DevPlacement } from '@quixomatic/rpf-core/dev/protocol.ts';
 import { boot, host } from './host.ts';
 
 /**

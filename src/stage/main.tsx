@@ -8,8 +8,8 @@ import {
     STAGE_WIDTHS,
     type StageInfo,
     type StageState,
-} from '../../../forge-core/src/dev/stage-protocol.ts';
-import { fieldText, parseFieldValue, stageFields, type StageField } from './schema-fields.ts';
+} from '@quixomatic/rpf-core/dev/stage-protocol.ts';
+import { fieldText, parseFieldValue, stageFields, type StageField } from '@quixomatic/rpf-core/dev/schema-fields.ts';
 import { STAGE_CSS } from './styles.ts';
 
 /**

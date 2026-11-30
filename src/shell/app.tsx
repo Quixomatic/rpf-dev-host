@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from '#/components/ui/sonner';
-import type { DevProblem } from '../protocol.ts';
-import { boot, bootStore, currentLocation, genStore, host, panelsFor, resolvePage } from '../runtime/host.ts';
-import { buildSiteUrl, packQ, rawStore, syncFromWindow } from '../runtime/location.ts';
-import { syncEntry } from '../runtime/navigate.tsx';
-import { sidebarStore } from '../runtime/ui-state.ts';
+import type { DevProblem } from '@quixomatic/rpf-core/dev/protocol.ts';
+import { boot, bootStore, currentLocation, genStore, host, panelsFor, resolvePage } from '#src/runtime/host.ts';
+import { buildSiteUrl, packQ, rawStore, syncFromWindow } from '#src/runtime/location.ts';
+import { syncEntry } from '#src/runtime/navigate.tsx';
+import { sidebarStore } from '#src/runtime/ui-state.ts';
 import {
     LayoutContext,
     Region,
@@ -13,9 +13,9 @@ import {
     useComponentModule,
     ComponentBoundary,
     type LayoutInfo,
-} from '../runtime/render.tsx';
-import { createStore, useStore } from '../runtime/store.ts';
-import { useScrollRestoration } from '../runtime/portal.tsx';
+} from '#src/runtime/render.tsx';
+import { createStore, useStore } from '#src/runtime/store.ts';
+import { useScrollRestoration } from '#src/runtime/portal.tsx';
 import { DevDock } from './dock.tsx';
 
 /**

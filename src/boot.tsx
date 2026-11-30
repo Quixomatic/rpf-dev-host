@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import * as ReactDOMClient from 'react-dom/client';
 import * as JsxRuntime from 'react/jsx-runtime';
-import type { DevBoot, DevEvent } from './protocol.ts';
+import type { DevBoot, DevEvent } from '@quixomatic/rpf-core/dev/protocol.ts';
 import { provide, provideLazy, dropGenerationsBefore } from './registry.ts';
 import { KIT_LOADERS } from 'rpf:kit';
 import { UTILITY_LOADERS } from './utilities.ts';
@@ -17,7 +17,7 @@ import { DevApp, problemsStore } from './shell/app.tsx';
 import { installAgentHooks } from './runtime/agent.ts';
 import { installAnnotate } from './runtime/annotate.ts';
 import { ensureThemeFonts } from './kit-shims/fonts.ts';
-import { hasShadowInputs, normalizeShadowToken, shadowDeclarations } from '../../forge-core/src/dev/shadows.ts';
+import { hasShadowInputs, normalizeShadowToken, shadowDeclarations } from '@quixomatic/rpf-core/dev/shadows.ts';
 import { setWidgetWrapper } from './registry.ts';
 import { makeEmbeddable } from './runtime/embeds.tsx';
 

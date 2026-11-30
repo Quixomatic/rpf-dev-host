@@ -1,4 +1,4 @@
-import type { CompiledModule } from './protocol.ts';
+import type { CompiledModule } from '@quixomatic/rpf-core/dev/protocol.ts';
 import { host } from './runtime/host.ts';
 
 /**

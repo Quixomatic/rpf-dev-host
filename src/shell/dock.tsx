@@ -1,10 +1,10 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripVertical, MousePointerClick } from 'lucide-react';
-import type { DevProblem } from '../protocol.ts';
-import { bootStore, genStore, host } from '../runtime/host.ts';
-import { initCacheSummary } from '../runtime/server.ts';
-import { useStore, type Store } from '../runtime/store.ts';
+import type { DevProblem } from '@quixomatic/rpf-core/dev/protocol.ts';
+import { bootStore, genStore, host } from '#src/runtime/host.ts';
+import { initCacheSummary } from '#src/runtime/server.ts';
+import { useStore, type Store } from '#src/runtime/store.ts';
 
 /**
  * rpf dev's diagnostics dock: the same interaction as the real host's in-instance Diagnostics pill (written fresh

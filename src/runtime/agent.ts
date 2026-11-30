@@ -1,5 +1,5 @@
-import { allProblemsStore, runProblemsStore } from '../shell/app.tsx';
-import type { DevProblem } from '../protocol.ts';
+import { allProblemsStore, runProblemsStore } from '#src/shell/app.tsx';
+import type { DevProblem } from '@quixomatic/rpf-core/dev/protocol.ts';
 
 /**
  * Agent hooks of the dev host (.plans/rpf-dev-and-forge.md D7): what `rpf preview` and the rpf MCP dev tools read

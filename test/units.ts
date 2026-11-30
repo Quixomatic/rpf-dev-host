@@ -13,11 +13,11 @@ import {
     parseParamCondition,
     serializeParamCondition,
     paramConditionFields,
-} from '../src/runtime/conditions.ts';
-import { buildSiteUrl, emptyRaw, normalize, parseSiteUrl } from '../src/runtime/location.ts';
-import { extractCandidates } from '../../forge-core/src/dev/compile.ts';
-import { metaStore, setTabMeta } from '../src/runtime/tabs-meta.ts';
-import { readGck } from '../../forge-core/src/dev/session.ts';
+} from '#src/runtime/conditions.ts';
+import { buildSiteUrl, emptyRaw, normalize, parseSiteUrl } from '#src/runtime/location.ts';
+import { extractCandidates } from '@quixomatic/rpf-core/dev/compile.ts';
+import { metaStore, setTabMeta } from '#src/runtime/tabs-meta.ts';
+import { readGck } from '@quixomatic/rpf-core/dev/session.ts';
 import {
     describeElement,
     findPlacement,
@@ -28,7 +28,7 @@ import {
     styleLines,
     type ElementLike,
     type PlacementSources,
-} from '../src/runtime/annotate-context.ts';
+} from '#src/runtime/annotate-context.ts';
 
 let failures = 0;
 /** One assertion line. */

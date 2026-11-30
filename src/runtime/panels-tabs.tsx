@@ -6,7 +6,7 @@ import { navigate, type NavigateOptions } from './navigate.tsx';
 import { PanelContentContext, setPanelTitle, useSidePanel, useSidePanelContent } from './portal.tsx';
 import { ComponentBoundary, PlacementList, pageStore, useComponentModule } from './render.tsx';
 import { InstanceContext } from './server.ts';
-import { loadComponent } from '../registry.ts';
+import { loadComponent } from '#src/registry.ts';
 import { createStore, useStore } from './store.ts';
 
 /**

@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import type { DevBoot, DevPage, DevPanel, DevVariant } from '../protocol.ts';
+import type { DevBoot, DevPage, DevPanel, DevVariant } from '@quixomatic/rpf-core/dev/protocol.ts';
 import { createStore } from './store.ts';
 import { normalize, rawStore, type PortalLocation, type RawParams } from './location.ts';
 import { matchParamCondition } from './conditions.ts';

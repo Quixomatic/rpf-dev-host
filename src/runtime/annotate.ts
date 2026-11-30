@@ -17,7 +17,7 @@ import {
     type Annotation,
     type AnnotationPlacement,
     type AnnotationRect,
-} from '../../../forge-core/src/annotations/annotation.ts';
+} from '@quixomatic/rpf-core/annotations/annotation.ts';
 
 /**
  * Preview annotation in the page (.plans/forge-portal-builder.md §7.6, phase B8; T3 Code's PickPreload.ts is the

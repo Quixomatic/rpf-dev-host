@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import * as esbuild from 'esbuild';
 import { KIT_DIR, REPO, ROOT, kitFiles, kitSpecifiers } from './kit.ts';
-import { extractCandidates } from '../../forge-core/src/dev/compile.ts';
+import { extractCandidates } from '@quixomatic/rpf-core/dev/compile.ts';
 
 const DIST = join(ROOT, 'dist');
 const HOST = join(REPO, 'packages', 'portal-host');

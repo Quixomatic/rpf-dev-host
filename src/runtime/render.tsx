@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import type { DevPlacement, RegionDef } from '../protocol.ts';
-import { loadComponent, loadedComponent } from '../registry.ts';
+import type { DevPlacement, RegionDef } from '@quixomatic/rpf-core/dev/protocol.ts';
+import { loadComponent, loadedComponent } from '#src/registry.ts';
 import { boot, genStore, inAudience, type Resolved } from './host.ts';
 import { InstanceContext, type InstanceInfo } from './server.ts';
 import { instanceCss, useInstanceCssRef } from './instance-css.ts';

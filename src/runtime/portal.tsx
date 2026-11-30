@@ -4,7 +4,7 @@ import { buildSiteUrl, rawStore, type PortalLocation } from './location.ts';
 import { backIndex, goBack, historyStore, navigate, passGuards, syncEntry, type NavigateOptions } from './navigate.tsx';
 import { pageStore } from './render.tsx';
 import { createStore, useStore } from './store.ts';
-import type { DevMenuItem } from '../protocol.ts';
+import type { DevMenuItem } from '@quixomatic/rpf-core/dev/protocol.ts';
 
 /**
  * usePortal, usePortalLocation, useUser, useNavigation, the browser-tab title, entry titles and side panel state,

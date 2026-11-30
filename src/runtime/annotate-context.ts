@@ -1,5 +1,5 @@
-import type { DevPlacement } from '../protocol.ts';
-import type { AnnotationPlacement, AnnotationPortalContext } from '../../../forge-core/src/annotations/annotation.ts';
+import type { DevPlacement } from '@quixomatic/rpf-core/dev/protocol.ts';
+import type { AnnotationPlacement, AnnotationPortalContext } from '@quixomatic/rpf-core/annotations/annotation.ts';
 
 /**
  * What the dev host knows about an element the user pointed at (preview annotations, .plans/forge-portal-builder.md
