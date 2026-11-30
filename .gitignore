@@ -1,1 +1,10 @@
+# Dependencies, builds, local settings
+node_modules/
+dist/
+*.tgz
+*.tsbuildinfo
+.env
+.DS_Store
+
+# Contract test output
 test/contract/out/
