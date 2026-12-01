@@ -3,6 +3,7 @@ import { boot, currentLocation, hasRole, host, inAudience, matchRoute, panelsFor
 import { buildSiteUrl, rawStore, type PortalLocation } from './location.ts';
 import { backIndex, goBack, historyStore, navigate, passGuards, syncEntry, type NavigateOptions } from './navigate.tsx';
 import { pageStore } from './render.tsx';
+import { hostInfo } from './in-shell.ts';
 import { createStore, useStore } from './store.ts';
 import type { DevMenuItem } from '@quixomatic/rpf-core/dev/protocol.ts';
 
@@ -65,6 +66,8 @@ export function usePortal() {
             release: null,
             navigate,
             runtime: { onloadV2: b.runtime.onloadV2 },
+            // Where the host renders (runtime API 0.4.0): rpf dev is always full screen, nothing hidden.
+            host: hostInfo(),
         } as any;
         Object.defineProperty(ctx, 'page', {
             enumerable: true,

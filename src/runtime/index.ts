@@ -66,8 +66,10 @@ import {
     paramConditionFields,
 } from './conditions.ts';
 
-/** The runtime ABI this dev host implements (docs: '0.2.0'). */
-export const RUNTIME_ABI = '0.2.0';
+import { useInShell, useExperienceSwitch } from './in-shell.ts';
+
+/** The runtime ABI this dev host implements ('0.4.0': in-shell mode, served with full-screen values). */
+export const RUNTIME_ABI = '0.4.0';
 
 const values = {
     useServer,
@@ -80,6 +82,8 @@ const values = {
     RegionPortal,
     useBlock,
     useLayout,
+    useInShell,
+    useExperienceSwitch,
     useNavigation,
     useSidebar,
     usePortalContainer,

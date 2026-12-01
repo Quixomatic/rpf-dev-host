@@ -189,6 +189,8 @@ export function DevApp() {
             <div
                 className="rp-dev-root"
                 data-rp-gen={gen}
+                // The host's chrome, as the real host marks its root: rpf dev renders full screen.
+                data-rp-chrome="portal"
                 style={{ height: '100%', containerType: 'inline-size', containerName: 'rp-page' }}
             >
                 <PortalTree key={gen} />

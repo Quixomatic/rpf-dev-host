@@ -331,7 +331,10 @@ export function useBlock() {
     return { placementId: b.placementId, options: b.options, regions: b.regions, rootProps: b.rootProps };
 }
 
-/** The effective layout and its options. */
+/** Full screen hides no region. */
+const NO_REGIONS: ReadonlySet<string> = Object.freeze(new Set<string>());
+
+/** The effective layout, its options, and the regions the portal hides in this host (none: full screen). */
 export function useLayout() {
     const l = React.useContext(LayoutContext);
     return {
@@ -350,5 +353,8 @@ export function useLayout() {
         options: l.options,
         mainRegion: l.mainRegion,
         regions: l.regions,
+        // rpf dev renders full screen, where the real host hides nothing (runtime API 0.4.0).
+        hiddenRegions: NO_REGIONS,
+        inShell: false,
     };
 }
