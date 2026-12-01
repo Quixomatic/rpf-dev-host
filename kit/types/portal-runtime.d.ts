@@ -19,8 +19,11 @@ declare module '@portal/runtime' {
     export type BackParent = import('../../../src/shared/contracts').BackParent;
     export type BackTarget = import('../../../src/shared/contracts').BackTarget;
     export type NavEntry = import('../../../src/shared/contracts').NavEntry;
+    export type PortalHostInfo = import('../../../src/shared/contracts').PortalHostInfo;
+    export type InShellSettings = import('../../../src/shared/contracts').InShellSettings;
+    export type HostChrome = import('../../../src/shared/contracts').HostChrome;
 
-    /** Runtime ABI version of this module (additive changes keep it). */
+    /** Runtime ABI version of this module (additive changes keep it). '0.4.0' adds in-shell mode (useInShell, usePortal().host). */
     export const RUNTIME_ABI: string;
     /** The value exports of this module, by name (Studio autocomplete). */
     export const RUNTIME_EXPORTS: string[];
@@ -135,6 +138,12 @@ declare module '@portal/runtime' {
         navigate: NavigateFn;
         /** Runtime switches. onloadV2: on-load data is keyed by the params it was loaded for (false = legacy mode, kill switch x_312987_portal.runtime.onload_v2). */
         runtime: { onloadV2: boolean };
+        /**
+         * Where this host renders (RUNTIME_ABI 0.4.0; in-shell mode): full screen (/x/312987/portal) or inside the
+         * ServiceNow shell (/x/312987/rp), the regions the portal hides there and the header tools that step aside.
+         * Fixed for the portal's life in this host (not tracked). Older hosts: undefined.
+         */
+        host: PortalHostInfo;
         /** The page on screen (tracked). */
         readonly page: PortalPage | null;
         /** The current portal-relative path (tracked). */
@@ -294,13 +303,38 @@ declare module '@portal/runtime' {
     /** Blocks only: the block instance's placement, options, drop zones and root props. */
     export function useBlock(): BlockContext;
 
-    /** The effective layout: { layout, options, mainRegion, regions }. */
+    /** The effective layout: { layout, options, mainRegion, regions, hiddenRegions, inShell }. */
     export function useLayout(): {
         layout: ComponentRef | null;
         options: Record<string, unknown>;
         mainRegion: string;
         regions: RegionDef[];
+        /** Regions the portal hides in this host (in the shell: settings.inShell.hideRegions; empty full screen). */
+        hiddenRegions: ReadonlySet<string>;
+        /** The host renders inside the ServiceNow shell. */
+        inShell: boolean;
     };
+
+    /**
+     * Is this host rendering inside the ServiceNow shell (/x/312987/rp)? Never changes for a mounted host. Widgets
+     * and layouts may adapt (e.g. drop a duplicate sign-out); what hides is the portal's own setting
+     * (usePortal().host.hiddenRegions / stepAside). RUNTIME_ABI 0.4.0.
+     */
+    export function useInShell(): boolean;
+
+    /**
+     * The header link to the page on screen in the other experience: inside ServiceNow 'Open full screen' (when the
+     * portal's mode allows full screen), full screen 'Open in ServiceNow' (mode 'both'). null when there's none, the
+     * portal hides it (stepAside 'fullScreenLink'), or in Studio's designer. Opens in a new tab. RUNTIME_ABI 0.4.0.
+     */
+    export function useExperienceSwitch(): {
+        href: string;
+        label: string;
+        /** A components:icon name. */
+        icon: string;
+        target: '_blank';
+        chrome: HostChrome;
+    } | null;
 
     /** What useNavigation() returns. */
     export interface NavigationResult {

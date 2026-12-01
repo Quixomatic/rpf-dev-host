@@ -5,7 +5,7 @@ every release round gives all of them the same version.
 
 ## 1.0.1 (unreleased)
 
-- No changes of its own; released in lockstep with the other public rpf packages.
+- Host kit synced with React Portal 1.75.5: runtime API 0.4.0 types (`useInShell`, `usePortal().host`, `useExperienceSwitch`, `useLayout().hiddenRegions`) and the host facts.
 
 ## 1.0.0 (2026-11-30)
 
