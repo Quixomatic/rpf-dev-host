@@ -3,7 +3,7 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
-## 1.0.1 (unreleased)
+## 1.0.1 (2026-12-01)
 
 - Host kit synced with React Portal 1.75.5: runtime API 0.4.0 types (`useInShell`, `usePortal().host`, `useExperienceSwitch`, `useLayout().hiddenRegions`) and the host facts. The dev runtime implements them (`RUNTIME_ABI` 0.4.0) with the real host's full-screen values: `useInShell()` is false, `usePortal().host` is `chrome: 'portal'` with nothing hidden or stepped aside (its `settings` are the portal's normalized `settings.inShell`), `useLayout()` adds `hiddenRegions` (empty) and `inShell: false`, the root carries `data-rp-chrome="portal"`, and `useExperienceSwitch()` returns the "Open in ServiceNow" link (`/x/312987/rp/site/…`, same page and params) when the portal's mode allows it and it doesn't step aside `fullScreenLink`, else null. Portals render exactly as in portal mode.
 
