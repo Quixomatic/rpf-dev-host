@@ -3,7 +3,7 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
-## 1.0.2 (unreleased)
+## 1.0.2 (2026-12-02)
 
 - Runtime API 0.5.0 (React Portal 1.76.0): `<ResizeHandle>` from `@portal/runtime`, the drag and keyboard handle on a
   resizable edge (`side` left or right, `width` / `min` / `max`, `onResize` / `onCommit`, `targetRef` + `cssVar` for a
