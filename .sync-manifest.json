@@ -338,8 +338,8 @@
         },
         "kit/types/portal-runtime.d.ts": {
             "source": "react-portal/packages/portal-host/types/portal-runtime.d.ts",
-            "sourceSha": "37a4a44d00090a4be2c5f5126672390f859f574f5116b6c3e6f0588baaecbc96",
-            "copySha": "37a4a44d00090a4be2c5f5126672390f859f574f5116b6c3e6f0588baaecbc96"
+            "sourceSha": "814eded33ed050e5950093feb3f665d7a2bbb013b25cd03f3b0e907db8d7fa8d",
+            "copySha": "814eded33ed050e5950093feb3f665d7a2bbb013b25cd03f3b0e907db8d7fa8d"
         }
     }
 }

@@ -17,6 +17,7 @@ import {
 import { buildSiteUrl, emptyRaw, normalize, parseSiteUrl } from '#src/runtime/location.ts';
 import { extractCandidates } from '@quixomatic/rpf-core/dev/compile.ts';
 import { metaStore, setTabMeta } from '#src/runtime/tabs-meta.ts';
+import { clampWidth, dragWidth, keyWidth } from '#src/runtime/resize-handle.tsx';
 import { readGck } from '@quixomatic/rpf-core/dev/session.ts';
 import {
     describeElement,
@@ -50,6 +51,20 @@ const missing = Array.from(declared).filter((n) => !provided.has(n));
 const extra = Array.from(provided).filter((n) => !declared.has(n));
 ok(`every declared runtime export is provided (${declared.size})`, !missing.length, missing);
 ok('no undeclared runtime exports', !extra.length, extra);
+
+/* ---------------- ResizeHandle width math (the real host's resize-handle.test.mjs cases) ---------------- */
+ok('left edge: dragging left widens', dragWidth('left', 400, 1000, 900, 280, 720) === 500);
+ok('right edge: dragging right widens', dragWidth('right', 400, 300, 400, 280, 720) === 500);
+ok('drags clamp to the bounds', dragWidth('left', 400, 1000, 0, 280, 720) === 720);
+ok('left edge: ArrowLeft widens by 16', keyWidth('left', 'ArrowLeft', false, 400, 280, 720) === 416);
+ok('right edge: ArrowRight widens, Shift by 64', keyWidth('right', 'ArrowRight', true, 400, 280, 720) === 464);
+ok('custom steps', keyWidth('right', 'ArrowLeft', false, 400, 280, 720, 8) === 392);
+ok(
+    'Home is min, End is max',
+    keyWidth('left', 'Home', false, 400, 280, 720) === 280 && keyWidth('left', 'End', false, 400, 280, 720) === 720
+);
+ok('other keys are ignored', keyWidth('left', 'Enter', false, 400, 280, 720) === null);
+ok('clampWidth keeps min when max is below it', clampWidth(500, 300, 200) === 300);
 
 /* ---------------- Param conditions ---------------- */
 const cond: [string, Record<string, string>, boolean][] = [

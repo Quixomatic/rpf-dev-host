@@ -16,6 +16,7 @@ import { PanelContentContext, setPanelTitle, useSidePanel, useSidePanelContent }
 import { PlacementList, pageStore } from './render.tsx';
 import { createStore, useStore } from './store.ts';
 import { sidebarStore } from './ui-state.ts';
+import { ResizeHandle } from './resize-handle.tsx';
 
 /**
  * The side panel region and its chrome slots (runtime-api/side-panels.md, concepts/side-panels.md "Layouts").
@@ -112,10 +113,9 @@ export function SidePanelRegion(props: {
     const asked = props.variant || 'push';
     const min = props.minWidth || 280;
     const max = props.maxWidth || 720;
-    const [drag, setDrag] = React.useState<number | null>(null);
     const [, bump] = React.useReducer((x: number) => x + 1, 0);
     const base = panel ? savedWidth(panel.key) || parseInt(panel.width, 10) || props.width || 400 : props.width || 400;
-    const width = Math.max(min, Math.min(max, drag !== null ? drag : base));
+    const width = Math.max(min, Math.min(max, base));
     const variant =
         asked === 'push' && rowWidth > 0 && rowWidth - width < (props.minMainWidth ?? 560) ? 'overlay' : asked;
     const panelInfo = React.useMemo(() => (panel ? { key: panel.key, args: sp.args } : undefined), [panel, sp.args]);
@@ -163,40 +163,6 @@ export function SidePanelRegion(props: {
         );
     }
 
-    /** Pointer drag on the inner edge: the panel grows to the left. */
-    const startDrag = (e: React.PointerEvent) => {
-        e.preventDefault();
-        const x0 = e.clientX;
-        const w0 = width;
-        const clamp = (ev: PointerEvent) => Math.max(min, Math.min(max, w0 + (x0 - ev.clientX)));
-        const move = (ev: PointerEvent) => setDrag(clamp(ev));
-        const up = (ev: PointerEvent) => {
-            window.removeEventListener('pointermove', move);
-            window.removeEventListener('pointerup', up);
-            saveWidth(panel.key, clamp(ev));
-            setDrag(null);
-        };
-        window.addEventListener('pointermove', move);
-        window.addEventListener('pointerup', up);
-    };
-    /** Keyboard resize: arrows by 16px (Shift 64), Home / End to the limits. */
-    const keyResize = (e: React.KeyboardEvent) => {
-        const step = e.shiftKey ? 64 : 16;
-        const next =
-            e.key === 'ArrowLeft'
-                ? width + step
-                : e.key === 'ArrowRight'
-                  ? width - step
-                  : e.key === 'Home'
-                    ? max
-                    : e.key === 'End'
-                      ? min
-                      : null;
-        if (next === null) return;
-        e.preventDefault();
-        saveWidth(panel.key, Math.max(min, Math.min(max, next)));
-        bump();
-    };
     const body = (
         <SidePanelBody variant={panel.body === 'full' ? 'full' : 'default'}>
             <PanelContentContext.Provider
@@ -242,7 +208,6 @@ export function SidePanelRegion(props: {
             data-rp-side-panel={variant}
             data-state={open ? 'open' : 'closed'}
             data-panel={panel.key}
-            data-resizing={drag !== null ? '' : undefined}
             className={cls(
                 'relative flex shrink-0 flex-col overflow-hidden bg-background text-foreground motion-reduce:transition-none data-[resizing]:transition-none transition-[width,margin] duration-300 ease-in-out',
                 open
@@ -268,18 +233,20 @@ export function SidePanelRegion(props: {
                 <SidePanelFooter className="empty:hidden" ref={(el: HTMLElement | null) => setChrome('footer', el)} />
             </div>
             {props.resizable === false || !open ? null : (
-                <div
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label="Resize panel"
-                    aria-valuenow={Math.round(width)}
-                    aria-valuemin={min}
-                    aria-valuemax={max}
-                    tabIndex={0}
+                // The runtime's ResizeHandle on the inner edge: the width follows the pointer through
+                // --rp-side-panel-width on the aside (no re-render) and is saved on release or per key.
+                <ResizeHandle
+                    side="left"
+                    targetRef={asideRef}
+                    cssVar="--rp-side-panel-width"
                     data-slot="side-panel-resize"
-                    className="absolute inset-y-0 left-0 z-10 w-1.5 -translate-x-1/2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-px after:bg-transparent hover:after:bg-ring focus-visible:after:bg-ring"
-                    onPointerDown={startDrag}
-                    onKeyDown={keyResize}
+                    width={width}
+                    min={min}
+                    max={max}
+                    onCommit={(px) => {
+                        saveWidth(panel.key, px);
+                        bump();
+                    }}
                 />
             )}
         </aside>

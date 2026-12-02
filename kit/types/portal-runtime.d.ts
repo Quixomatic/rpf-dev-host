@@ -23,7 +23,10 @@ declare module '@portal/runtime' {
     export type InShellSettings = import('../../../src/shared/contracts').InShellSettings;
     export type HostChrome = import('../../../src/shared/contracts').HostChrome;
 
-    /** Runtime ABI version of this module (additive changes keep it). '0.4.0' adds in-shell mode (useInShell, usePortal().host). */
+    /**
+     * Runtime ABI version of this module (additive changes keep it). '0.4.0' adds in-shell mode (useInShell,
+     * usePortal().host); '0.5.0' adds ResizeHandle.
+     */
     export const RUNTIME_ABI: string;
     /** The value exports of this module, by name (Studio autocomplete). */
     export const RUNTIME_EXPORTS: string[];
@@ -762,6 +765,62 @@ declare module '@portal/runtime' {
     export function PanelHeaderMeta(props: { children?: ReactNode }): ReactElement | null;
     /** Panel content → the panel footer (hidden while empty). */
     export function PanelFooter(props: { children?: ReactNode }): ReactElement | null;
+
+    /* ---------------- Resize handle ---------------- */
+
+    /** Props of <ResizeHandle>. */
+    export interface ResizeHandleProps {
+        /**
+         * The edge of the resized element the handle sits on: 'left' (default) for a right-hand element, where
+         * dragging left (or ArrowLeft) widens it; 'right' for a left-hand element, where dragging right widens it.
+         */
+        side?: 'left' | 'right';
+        /** The current width in px: the keyboard steps from it, and it's the separator's aria-valuenow. */
+        width: number;
+        /** The smallest width in px. */
+        min: number;
+        /** The largest width in px. */
+        max: number;
+        /** Every pointer move while dragging, with the clamped width (for a live preview). */
+        onResize?: (px: number) => void;
+        /** The final width: when a drag ends, and on each resize key (arrows, Home, End). Save it here. */
+        onCommit: (px: number) => void;
+        /**
+         * The resized element: a drag starts from its measured width, and it carries `data-resizing` while
+         * dragging (turn width transitions off with `data-[resizing]:transition-none`).
+         */
+        targetRef?: RefObject<HTMLElement | null>;
+        /**
+         * With targetRef: a custom property (e.g. '--my-column-width') set on the target to the live width while
+         * dragging, without a re-render.
+         */
+        cssVar?: string;
+        /** Arrow-key step in px (default 16). */
+        step?: number;
+        /** Shift + arrow step in px (default 64). */
+        largeStep?: number;
+        /** The separator's aria-label (default 'Resize panel'). */
+        label?: string;
+        /** Extra classes, e.g. another offset from the edge. */
+        className?: string;
+        /** Other attributes (data-*, id…) go on the separator. */
+        [attribute: `data-${string}`]: string | undefined;
+    }
+
+    /**
+     * The drag and keyboard handle on a resizable edge (RUNTIME_ABI 0.5.0), the one side panels use: a 6px
+     * separator straddling the edge with a ring line on hover and focus. It's absolutely positioned, so put it in
+     * the resized element (or a wrapper on that edge) with `position: relative`. Arrows move by `step` (Shift:
+     * `largeStep`), Home / End go to `min` / `max`.
+     * @example
+     * const [width, setWidth] = useState(288);
+     * const ref = useRef<HTMLDivElement>(null);
+     * <div ref={ref} className="relative w-(--col-width) shrink-0" style={{ '--col-width': width + 'px' }}>
+     *     <ResizeHandle side="right" width={width} min={240} max={480} targetRef={ref} cssVar="--col-width"
+     *         label="Resize the steps column" onCommit={setWidth} />
+     * </div>
+     */
+    export function ResizeHandle(props: ResizeHandleProps): ReactElement;
 
     /* ---------------- Page tabs ---------------- */
 
