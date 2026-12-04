@@ -1013,7 +1013,7 @@ declare module '@portal/runtime' {
 
     /* ---------------- List cell renderers ---------------- */
 
-    /** One list cell renderer row (x_312987_portal_cell_renderer) as the bootstrap carries it. */
+    /** One list cell renderer row (x_312987_portal_view_config, kind cell_renderer) as the bootstrap carries it. */
     export interface CellRendererRow {
         id: string;
         /** '' = any table (type rules only). */

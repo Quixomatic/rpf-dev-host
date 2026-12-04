@@ -3,6 +3,11 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.3 (unreleased)
+
+- Synced `kit/types/portal-runtime.d.ts`: a list cell renderer row is a `x_312987_portal_view_config` row of kind
+  `cell_renderer` since React Portal 1.85.0 (a comment; no API change).
+
 ## 1.0.2 (2026-12-02)
 
 - Runtime API 0.5.0 (React Portal 1.76.0): `<ResizeHandle>` from `@portal/runtime`, the drag and keyboard handle on a
