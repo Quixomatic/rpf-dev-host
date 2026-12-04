@@ -3,7 +3,7 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
-## 1.0.3 (unreleased)
+## 1.0.3 (2026-12-04)
 
 - Synced `kit/types/portal-runtime.d.ts`: a list cell renderer row is a `x_312987_portal_view_config` row of kind
   `cell_renderer` since React Portal 1.85.0 (a comment; no API change).
