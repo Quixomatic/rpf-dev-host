@@ -318,8 +318,8 @@
         },
         "kit/host-facts.json": {
             "source": "react-portal/packages/portal-host/",
-            "sourceSha": "fe68a26a75d892ae6e5084063d1bb68903712a9d1b0199ecce6816505e235250",
-            "copySha": "fe68a26a75d892ae6e5084063d1bb68903712a9d1b0199ecce6816505e235250"
+            "sourceSha": "72a80bbf4ce4890623eaf6cc3d89c0ec7d4f2ff441e704fdb037ff5f93202c3a",
+            "copySha": "72a80bbf4ce4890623eaf6cc3d89c0ec7d4f2ff441e704fdb037ff5f93202c3a"
         },
         "kit/portal-code.js": {
             "source": "react-portal/packages/portal-host/src/portal-code.js",
@@ -338,8 +338,8 @@
         },
         "kit/types/portal-runtime.d.ts": {
             "source": "react-portal/packages/portal-host/types/portal-runtime.d.ts",
-            "sourceSha": "814eded33ed050e5950093feb3f665d7a2bbb013b25cd03f3b0e907db8d7fa8d",
-            "copySha": "814eded33ed050e5950093feb3f665d7a2bbb013b25cd03f3b0e907db8d7fa8d"
+            "sourceSha": "477ae05833d431fe96c5d78b1d29add8dc45f084e5cc3e1d9e69e29300427821",
+            "copySha": "477ae05833d431fe96c5d78b1d29add8dc45f084e5cc3e1d9e69e29300427821"
         }
     }
 }
