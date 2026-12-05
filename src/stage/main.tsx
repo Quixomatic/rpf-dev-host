@@ -9,8 +9,10 @@ import {
     type StageInfo,
     type StageState,
 } from '@quixomatic/rpf-core/dev/stage-protocol.ts';
-import { fieldText, parseFieldValue, stageFields, type StageField } from '@quixomatic/rpf-core/dev/schema-fields.ts';
+import { stageFields } from '@quixomatic/rpf-core/dev/schema-fields.ts';
 import { STAGE_CSS } from './styles.ts';
+import { FieldRow, OptionsPanel, SectionHeader } from './fields.tsx';
+import { createAnnotateRelay, type AnnotateRelay } from './relay.ts';
 
 /**
  * The component stage chrome (served at /__rpf/stage in a component workspace, .plans/component-workspaces.md §5):
@@ -18,7 +20,7 @@ import { STAGE_CSS } from './styles.ts';
  * context, and the theme, around an iframe of the real dev host showing the component on a one-page portal. Every
  * change is saved to stage.json through PUT /__rpf/stage/state; rpf rebuilds the stage portal and the frame
  * follows through its own SSE stream. Plain CSS (styles.ts), no Tailwind: the chrome must not depend on the
- * portal's sheet.
+ * portal's sheet. In Forge's Preview the stage relays "Point at it" to the component frame (relay.ts).
  */
 
 interface PortalRow {
@@ -52,14 +54,42 @@ function applyMode(mode: StageState['mode']): void {
     document.documentElement.classList.toggle('dark', dark);
 }
 
+/** The side panel's tabs. */
+const TABS = ['options', 'context', 'theme', 'server'] as const;
+type Tab = (typeof TABS)[number];
+
 /** The whole stage page. */
 function Stage() {
     const [info, setInfo] = React.useState<StageInfo | null>(null);
     const [state, setState] = React.useState<StageState>(emptyStageState());
     const [error, setError] = React.useState('');
-    const [tab, setTab] = React.useState<'options' | 'context' | 'theme'>('options');
+    const [tab, setTab] = React.useState<Tab>('options');
     const [frameKey, setFrameKey] = React.useState(0);
+    const [pointing, setPointing] = React.useState(false);
     const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    const frameRef = React.useRef<HTMLIFrameElement>(null);
+    const relayRef = React.useRef<AnnotateRelay | null>(null);
+
+    // Forge's "Point at it" reaches this page; the relay passes it to the component frame and the result back.
+    React.useEffect(() => {
+        const relay = createAnnotateRelay({
+            parent: window.parent === window ? null : window.parent,
+            frame: () => frameRef.current?.contentWindow || null,
+            origin: location.origin,
+            onActive: setPointing,
+            focusFrame: () => frameRef.current?.focus(),
+        });
+        relayRef.current = relay;
+        const onMessage = (e: MessageEvent) => {
+            relay.onMessage(e);
+        };
+        window.addEventListener('message', onMessage);
+        return () => {
+            window.removeEventListener('message', onMessage);
+            relay.frameLoaded();
+            relayRef.current = null;
+        };
+    }, []);
 
     const load = React.useCallback(async (component?: string) => {
         try {
@@ -105,15 +135,15 @@ function Stage() {
         [info]
     );
 
-    if (!info) return <div className="st-empty">{error || 'Loading the stage…'}</div>;
+    if (!info) return <div className="st-loading">{error || 'Loading the stage…'}</div>;
     const comp = info.components.find((c) => c.uniqueId === info.current);
     const width = stageWidthPx(state.width);
     const src = stageUrl(info.slug, state.params);
 
     return (
-        <div className="st-root">
+        <div className={'st-root' + (pointing ? ' st-pointing' : '')}>
             <header className="st-bar">
-                <strong className="st-brand">rpf stage</strong>
+                <strong className="st-brand">Stage</strong>
                 <select
                     className="st-input st-picker"
                     aria-label="Component"
@@ -133,7 +163,9 @@ function Stage() {
                     {(Object.keys(STAGE_WIDTHS) as (keyof typeof STAGE_WIDTHS)[]).map((w) => (
                         <button
                             key={w}
+                            type="button"
                             className={state.width === w ? 'on' : ''}
+                            aria-pressed={state.width === w}
                             onClick={() => update({ width: w }, true)}
                             title={STAGE_WIDTHS[w] ? `${STAGE_WIDTHS[w]} px` : 'Fill the stage'}
                         >
@@ -141,9 +173,10 @@ function Stage() {
                         </button>
                     ))}
                     <input
-                        className="st-input st-px"
+                        className="st-px"
                         aria-label="Custom width (px)"
                         placeholder="px"
+                        inputMode="numeric"
                         value={typeof state.width === 'number' ? String(state.width) : ''}
                         onChange={(e) => {
                             const n = parseInt(e.target.value, 10);
@@ -155,7 +188,9 @@ function Stage() {
                     {(['light', 'dark', 'system'] as const).map((m) => (
                         <button
                             key={m}
+                            type="button"
                             className={(state.mode || 'system') === m ? 'on' : ''}
+                            aria-pressed={(state.mode || 'system') === m}
                             onClick={() => update({ mode: m }, true)}
                         >
                             {m}
@@ -163,19 +198,25 @@ function Stage() {
                     ))}
                 </div>
                 <span className="st-grow" />
-                <button className="st-btn" onClick={() => setFrameKey((k) => k + 1)} title="Reload the frame">
+                <button
+                    type="button"
+                    className="st-btn st-btn-sm"
+                    onClick={() => setFrameKey((k) => k + 1)}
+                    title="Reload the frame"
+                >
                     Reload
                 </button>
-                <a className="st-btn" href={src} target="_blank" rel="noreferrer">
+                <a className="st-btn st-btn-sm" href={src} target="_blank" rel="noreferrer">
                     Open frame
                 </a>
             </header>
             <div className="st-body">
-                <aside className="st-side">
-                    <div className="st-tabs" role="tablist">
-                        {(['options', 'context', 'theme'] as const).map((t) => (
+                <aside className="st-side" aria-label="Stage settings">
+                    <div className="st-tabs" role="tablist" aria-label="Stage settings">
+                        {TABS.map((t) => (
                             <button
                                 key={t}
+                                type="button"
                                 role="tab"
                                 aria-selected={tab === t}
                                 className={tab === t ? 'on' : ''}
@@ -190,31 +231,33 @@ function Stage() {
                             {error}
                         </div>
                     ) : null}
-                    {tab === 'options' && comp ? (
-                        <OptionsPanel
-                            key={comp.uniqueId}
-                            fields={stageFields(comp.optionsSchema, comp.defaults)}
-                            value={state.options}
-                            onChange={(options) => update({ options })}
-                        />
-                    ) : null}
-                    {tab === 'context' ? (
-                        <ContextPanel value={state.params} onChange={(params) => update({ params })} />
-                    ) : null}
-                    {tab === 'theme' ? <ThemePanel state={state} onChange={(p) => update(p, true)} /> : null}
-                    <footer className="st-foot">
-                        {comp ? `${comp.kind} · server ${comp.serverMode}` : ''}
-                        {comp && comp.serverMode !== 'none'
-                            ? info.server.available
-                                ? ' · server.js runs staged'
-                                : ` · server script preview unavailable: ${info.server.message || 'off'}`
-                            : ''}
-                    </footer>
+                    <div className="st-scroll" role="tabpanel">
+                        {tab === 'options' && comp ? (
+                            <OptionsPanel
+                                key={comp.uniqueId}
+                                fields={stageFields(comp.optionsSchema, comp.defaults)}
+                                value={state.options}
+                                onChange={(options) => update({ options })}
+                            />
+                        ) : null}
+                        {tab === 'context' ? (
+                            <ContextPanel value={state.params} onChange={(params) => update({ params })} />
+                        ) : null}
+                        {tab === 'theme' ? <ThemePanel state={state} onChange={(p) => update(p, true)} /> : null}
+                        {tab === 'server' ? <ServerPanel info={info} comp={comp} /> : null}
+                    </div>
                 </aside>
                 <main className="st-stage">
                     <div className="st-frame-wrap" style={width ? { width: width + 'px' } : { width: '100%' }}>
                         {width ? <div className="st-size">{width} px</div> : null}
-                        <iframe key={frameKey + ':' + src} className="st-frame" title="Component" src={src} />
+                        <iframe
+                            key={frameKey + ':' + src}
+                            ref={frameRef}
+                            className="st-frame"
+                            title="Component"
+                            src={src}
+                            onLoad={() => relayRef.current?.frameLoaded()}
+                        />
                     </div>
                 </main>
             </div>
@@ -222,238 +265,118 @@ function Stage() {
     );
 }
 
-/** The options form, plus a JSON view of the whole options object. */
-function OptionsPanel(props: {
-    fields: StageField[];
-    value: Record<string, unknown>;
-    onChange: (v: Record<string, unknown>) => void;
-}) {
-    const [json, setJson] = React.useState(false);
-    const [problems, setProblems] = React.useState<Record<string, string>>({});
-    const set = (name: string, v: unknown) => {
-        const next = { ...props.value };
-        if (v === undefined) delete next[name];
-        else next[name] = v;
-        props.onChange(next);
-    };
-    if (json) return <JsonEditor value={props.value} onChange={props.onChange} onClose={() => setJson(false)} />;
-    return (
-        <div className="st-panel">
-            <div className="st-row-actions">
-                <button className="st-link" onClick={() => setJson(true)}>
-                    Edit as JSON
-                </button>
-                <button className="st-link" onClick={() => props.onChange({})}>
-                    Reset to defaults
-                </button>
-            </div>
-            {!props.fields.length ? <p className="st-muted">This component declares no options.</p> : null}
-            {props.fields.map((f) => {
-                const has = Object.prototype.hasOwnProperty.call(props.value, f.name);
-                const v = has ? props.value[f.name] : f.defaultValue;
-                const onText = (text: string) => {
-                    try {
-                        set(f.name, parseFieldValue(f, text));
-                        setProblems((p) => ({ ...p, [f.name]: '' }));
-                    } catch (e) {
-                        setProblems((p) => ({ ...p, [f.name]: String((e as Error).message) }));
-                    }
-                };
-                return (
-                    <label key={f.name} className="st-field">
-                        <span className="st-label">
-                            {f.label}
-                            {has ? (
-                                <button
-                                    className="st-link"
-                                    title="Back to the default"
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        set(f.name, undefined);
-                                    }}
-                                >
-                                    default
-                                </button>
-                            ) : null}
-                        </span>
-                        {f.kind === 'boolean' ? (
-                            <input type="checkbox" checked={!!v} onChange={(e) => set(f.name, e.target.checked)} />
-                        ) : f.kind === 'select' ? (
-                            <select
-                                className="st-input"
-                                value={String(v ?? '')}
-                                onChange={(e) => onText(e.target.value)}
-                            >
-                                <option value="">(default)</option>
-                                {f.choices.map((c) => (
-                                    <option key={String(c.value)} value={String(c.value)}>
-                                        {c.label}
-                                    </option>
-                                ))}
-                            </select>
-                        ) : f.kind === 'textarea' || f.kind === 'json' ? (
-                            <DeferredTextarea text={fieldText(f, v)} onCommit={onText} mono={f.kind === 'json'} />
-                        ) : (
-                            <input
-                                className="st-input"
-                                type={f.kind === 'number' || f.kind === 'integer' ? 'number' : 'text'}
-                                min={f.min}
-                                max={f.max}
-                                value={fieldText(f, v)}
-                                onChange={(e) => onText(e.target.value)}
-                            />
-                        )}
-                        {f.kind === 'color' ? (
-                            <span className="st-swatch" style={{ background: String(v || 'transparent') }} />
-                        ) : null}
-                        {problems[f.name] ? <span className="st-bad">{problems[f.name]}</span> : null}
-                        {f.description ? <span className="st-muted">{f.description}</span> : null}
-                    </label>
-                );
-            })}
-        </div>
-    );
-}
-
-/** A textarea that commits on blur (JSON that doesn't parse yet stays editable). */
-function DeferredTextarea(props: { text: string; onCommit: (t: string) => void; mono?: boolean }) {
-    const [text, setText] = React.useState(props.text);
-    React.useEffect(() => setText(props.text), [props.text]);
-    return (
-        <textarea
-            className={'st-input st-area' + (props.mono ? ' st-mono' : '')}
-            value={text}
-            rows={props.mono ? 6 : 3}
-            onChange={(e) => setText(e.target.value)}
-            onBlur={() => props.onCommit(text)}
-        />
-    );
-}
-
-/** The whole options object as JSON. */
-function JsonEditor(props: {
-    value: Record<string, unknown>;
-    onChange: (v: Record<string, unknown>) => void;
-    onClose: () => void;
-}) {
-    const [text, setText] = React.useState(JSON.stringify(props.value, null, 2));
-    const [bad, setBad] = React.useState('');
-    return (
-        <div className="st-panel">
-            <textarea
-                className="st-input st-area st-mono"
-                rows={18}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-            />
-            {bad ? <span className="st-bad">{bad}</span> : null}
-            <div className="st-row-actions">
-                <button
-                    className="st-btn"
-                    onClick={() => {
-                        try {
-                            const v = JSON.parse(text || '{}');
-                            if (!v || typeof v !== 'object' || Array.isArray(v))
-                                throw new Error('Options are an object');
-                            props.onChange(v);
-                            props.onClose();
-                        } catch (e) {
-                            setBad(String((e as Error).message));
-                        }
-                    }}
-                >
-                    Apply
-                </button>
-                <button className="st-link" onClick={props.onClose}>
-                    Cancel
-                </button>
-            </div>
-        </div>
-    );
-}
-
-/** URL params and context: table, record, view, encoded query, and extra pairs (carried in `q`). */
+/**
+ * URL params and context: table, record, view, encoded query, and extra pairs (carried in `q`).
+ * @param props.value the params
+ * @param props.onChange called with the new params
+ */
 function ContextPanel(props: { value: StageState['params']; onChange: (v: StageState['params']) => void }) {
     const p = props.value;
     const set = (k: 'table' | 'sysId' | 'view' | 'query', v: string) => props.onChange({ ...p, [k]: v || undefined });
     const pairs = p.q || [];
     return (
         <div className="st-panel">
-            <label className="st-field">
-                <span className="st-label">Table</span>
-                <input
-                    className="st-input"
-                    placeholder="incident"
-                    value={p.table || ''}
-                    onChange={(e) => set('table', e.target.value.trim())}
-                />
-            </label>
-            <label className="st-field">
-                <span className="st-label">Record (sys_id)</span>
-                <input
-                    className="st-input st-mono"
-                    value={p.sysId || ''}
-                    onChange={(e) => set('sysId', e.target.value.trim())}
-                />
-            </label>
-            {p.table ? <RecordPicker table={p.table} onPick={(id) => set('sysId', id)} /> : null}
-            <label className="st-field">
-                <span className="st-label">View</span>
-                <input className="st-input" value={p.view || ''} onChange={(e) => set('view', e.target.value)} />
-            </label>
-            <label className="st-field">
-                <span className="st-label">Encoded query</span>
-                <input
-                    className="st-input st-mono"
-                    placeholder="active=true^priority=1"
-                    value={p.query || ''}
-                    onChange={(e) => set('query', e.target.value)}
-                />
-            </label>
-            <div className="st-field">
-                <span className="st-label">Other params (q)</span>
-                {pairs.map(([k, v], i) => (
-                    <div key={i} className="st-pair">
-                        <input
-                            className="st-input"
-                            placeholder="name"
-                            value={k}
-                            onChange={(e) =>
-                                props.onChange({
-                                    ...p,
-                                    q: pairs.map((x, j) => (j === i ? [e.target.value, x[1]] : x)),
-                                })
-                            }
-                        />
-                        <input
-                            className="st-input"
-                            placeholder="value"
-                            value={v}
-                            onChange={(e) =>
-                                props.onChange({
-                                    ...p,
-                                    q: pairs.map((x, j) => (j === i ? [x[0], e.target.value] : x)),
-                                })
-                            }
-                        />
+            <SectionHeader title="Context" hint="The page's URL params, read through usePortalLocation()" />
+            <div className="st-fields">
+                <FieldRow id="st-ctx-table" label="Table">
+                    <input
+                        id="st-ctx-table"
+                        className="st-input st-mono"
+                        placeholder="incident"
+                        value={p.table || ''}
+                        onChange={(e) => set('table', e.target.value.trim())}
+                    />
+                </FieldRow>
+                <FieldRow
+                    id="st-ctx-sysid"
+                    label="Record"
+                    description={p.table ? undefined : 'Pick a table to search its records.'}
+                >
+                    <input
+                        id="st-ctx-sysid"
+                        className="st-input st-mono"
+                        placeholder="sys_id"
+                        value={p.sysId || ''}
+                        onChange={(e) => set('sysId', e.target.value.trim())}
+                    />
+                    {p.table ? <RecordPicker table={p.table} onPick={(id) => set('sysId', id)} /> : null}
+                </FieldRow>
+                <FieldRow id="st-ctx-view" label="View">
+                    <input
+                        id="st-ctx-view"
+                        className="st-input"
+                        value={p.view || ''}
+                        onChange={(e) => set('view', e.target.value)}
+                    />
+                </FieldRow>
+                <FieldRow id="st-ctx-query" label="Encoded query">
+                    <input
+                        id="st-ctx-query"
+                        className="st-input st-mono"
+                        placeholder="active=true^priority=1"
+                        value={p.query || ''}
+                        onChange={(e) => set('query', e.target.value)}
+                    />
+                </FieldRow>
+                <FieldRow id="st-ctx-q0" label="Other params" description="Name and value pairs, carried in q.">
+                    {pairs.map(([k, v], i) => (
+                        <div key={i} className="st-pair">
+                            <input
+                                id={i === 0 ? 'st-ctx-q0' : undefined}
+                                className="st-input"
+                                placeholder="name"
+                                aria-label={`Param ${i + 1} name`}
+                                value={k}
+                                onChange={(e) =>
+                                    props.onChange({
+                                        ...p,
+                                        q: pairs.map((x, j) => (j === i ? [e.target.value, x[1]] : x)),
+                                    })
+                                }
+                            />
+                            <input
+                                className="st-input"
+                                placeholder="value"
+                                aria-label={`Param ${i + 1} value`}
+                                value={v}
+                                onChange={(e) =>
+                                    props.onChange({
+                                        ...p,
+                                        q: pairs.map((x, j) => (j === i ? [x[0], e.target.value] : x)),
+                                    })
+                                }
+                            />
+                            <button
+                                type="button"
+                                className="st-icon-btn"
+                                aria-label={`Remove param ${i + 1}`}
+                                title="Remove"
+                                onClick={() => props.onChange({ ...p, q: pairs.filter((_, j) => j !== i) })}
+                            >
+                                ×
+                            </button>
+                        </div>
+                    ))}
+                    <div>
                         <button
-                            className="st-link"
-                            aria-label="Remove"
-                            onClick={() => props.onChange({ ...p, q: pairs.filter((_, j) => j !== i) })}
+                            type="button"
+                            className="st-btn st-btn-sm"
+                            onClick={() => props.onChange({ ...p, q: pairs.concat([['', '']]) })}
                         >
-                            ×
+                            + Add a param
                         </button>
                     </div>
-                ))}
-                <button className="st-link" onClick={() => props.onChange({ ...p, q: pairs.concat([['', '']]) })}>
-                    Add a param
-                </button>
+                </FieldRow>
             </div>
         </div>
     );
 }
 
-/** Recent records of a table (Table API through rpf's proxy, as the signed-in user), to fill the sys_id. */
+/**
+ * Recent records of a table (Table API through rpf's proxy, as the signed-in user), to fill the sys_id.
+ * @param props.table the table
+ * @param props.onPick called with the picked record's sys_id
+ */
 function RecordPicker(props: { table: string; onPick: (id: string) => void }) {
     const [term, setTerm] = React.useState('');
     const [rows, setRows] = React.useState<{ id: string; label: string }[] | null>(null);
@@ -477,26 +400,27 @@ function RecordPicker(props: { table: string; onPick: (id: string) => void }) {
         }
     };
     return (
-        <div className="st-field">
+        <div className="st-picker-box">
             <div className="st-pair">
                 <input
                     className="st-input"
+                    aria-label={`Search ${props.table}`}
                     placeholder={`Search ${props.table} (empty: most recent)`}
                     value={term}
                     onChange={(e) => setTerm(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && search()}
                 />
-                <button className="st-btn" onClick={search}>
+                <button type="button" className="st-btn" onClick={search}>
                     Find
                 </button>
             </div>
-            {bad ? <span className="st-bad">{bad}</span> : null}
+            {bad ? <p className="st-bad">{bad}</p> : null}
             {rows ? (
                 <ul className="st-list">
-                    {rows.length ? null : <li className="st-muted">No records</li>}
+                    {rows.length ? null : <li className="st-desc">No records</li>}
                     {rows.map((r) => (
                         <li key={r.id}>
-                            <button className="st-link" onClick={() => props.onPick(r.id)}>
+                            <button type="button" className="st-list-item" onClick={() => props.onPick(r.id)}>
                                 {r.label}
                             </button>
                         </li>
@@ -507,7 +431,11 @@ function RecordPicker(props: { table: string; onPick: (id: string) => void }) {
     );
 }
 
-/** Theme: any portal's theme (as if placed in that portal), or a theme directly, or none (kit defaults). */
+/**
+ * Theme: any portal's theme (as if placed in that portal), or a theme directly, or none (kit defaults).
+ * @param props.state the stage state
+ * @param props.onChange called with the theme fields to change
+ */
 function ThemePanel(props: { state: StageState; onChange: (p: Partial<StageState>) => void }) {
     const [portals, setPortals] = React.useState<PortalRow[] | null>(null);
     const [themes, setThemes] = React.useState<ThemeRow[] | null>(null);
@@ -519,40 +447,92 @@ function ThemePanel(props: { state: StageState; onChange: (p: Partial<StageState
     const s = props.state;
     return (
         <div className="st-panel">
-            {bad ? <span className="st-bad">{bad}</span> : null}
-            <label className="st-field">
-                <span className="st-label">Theme of a portal</span>
-                <select
-                    className="st-input"
-                    value={s.themePortal || ''}
-                    onChange={(e) => props.onChange({ themePortal: e.target.value || undefined, theme: undefined })}
+            <SectionHeader title="Theme" hint="The light / dark switch is in the top bar" />
+            {bad ? <p className="st-bad">{bad}</p> : null}
+            <div className="st-fields">
+                <FieldRow
+                    id="st-theme-portal"
+                    label="Theme of a portal"
+                    description="The component renders under that portal's slug and theme, as if it were placed there."
                 >
-                    <option value="">(none: the shadcn-neutral preset)</option>
-                    {(portals || []).map((p) => (
-                        <option key={p.slug} value={p.slug}>
-                            {p.name} ({p.slug}){p.theme ? ` · ${p.theme.name}` : ' · no theme'}
-                        </option>
-                    ))}
-                </select>
-                <span className="st-muted">
-                    The component renders under that portal's slug and theme, as if it were placed there.
-                </span>
-            </label>
-            <label className="st-field">
-                <span className="st-label">Or a theme</span>
-                <select
-                    className="st-input"
-                    value={s.theme || ''}
-                    onChange={(e) => props.onChange({ theme: e.target.value || undefined })}
-                >
-                    <option value="">(the portal's / none)</option>
-                    {(themes || []).map((t) => (
-                        <option key={t.key} value={t.key}>
-                            {t.name} ({t.key})
-                        </option>
-                    ))}
-                </select>
-            </label>
+                    <select
+                        id="st-theme-portal"
+                        className="st-input st-select"
+                        value={s.themePortal || ''}
+                        onChange={(e) => props.onChange({ themePortal: e.target.value || undefined, theme: undefined })}
+                    >
+                        <option value="">None (the shadcn-neutral preset)</option>
+                        {(portals || []).map((p) => (
+                            <option key={p.slug} value={p.slug}>
+                                {p.name} ({p.slug}){p.theme ? ` · ${p.theme.name}` : ' · no theme'}
+                            </option>
+                        ))}
+                    </select>
+                </FieldRow>
+                <FieldRow id="st-theme-key" label="Or a theme" description="Wins over the portal's theme.">
+                    <select
+                        id="st-theme-key"
+                        className="st-input st-select"
+                        value={s.theme || ''}
+                        onChange={(e) => props.onChange({ theme: e.target.value || undefined })}
+                    >
+                        <option value="">The portal's (or none)</option>
+                        {(themes || []).map((t) => (
+                            <option key={t.key} value={t.key}>
+                                {t.name} ({t.key})
+                            </option>
+                        ))}
+                    </select>
+                </FieldRow>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * Server: how the component's server script runs on the stage (staged in the workspace app, or none), and where.
+ * @param props.info the stage info
+ * @param props.comp the current component
+ */
+function ServerPanel(props: { info: StageInfo; comp: StageInfo['components'][number] | undefined }) {
+    const { info, comp } = props;
+    const hasServer = !!comp && comp.serverMode !== 'none';
+    const rows: [string, React.ReactNode][] = [
+        ['Component', comp ? `${comp.name} (${comp.uniqueId})` : '—'],
+        ['Kind', comp?.kind || '—'],
+        ['Server mode', comp?.serverMode || '—'],
+        [
+            'server.js',
+            !hasServer ? (
+                'None'
+            ) : info.server.available ? (
+                <span className="st-status st-status-ok">Runs staged</span>
+            ) : (
+                <span className="st-status st-status-bad">Unavailable: {info.server.message || 'off'}</span>
+            ),
+        ],
+        ['Portal slug', <code key="slug">{info.slug}</code>],
+        ['Instance', info.instance || '—'],
+    ];
+    return (
+        <div className="st-panel">
+            <SectionHeader
+                title="Server"
+                hint="Server calls and staged runs are listed in the rpf dev dock inside the frame"
+            />
+            <dl className="st-kv">
+                {rows.map(([k, v]) => (
+                    <div key={k} className="st-kv-row">
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
+                    </div>
+                ))}
+            </dl>
+            {hasServer && !info.server.available ? (
+                <p className="st-desc">
+                    Staged server scripts need the property x_312987_portal.dev.server_script_preview on the instance.
+                </p>
+            ) : null}
         </div>
     );
 }

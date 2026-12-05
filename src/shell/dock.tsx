@@ -5,6 +5,7 @@ import type { DevProblem } from '@quixomatic/rpf-core/dev/protocol.ts';
 import { bootStore, genStore, host } from '#src/runtime/host.ts';
 import { initCacheSummary } from '#src/runtime/server.ts';
 import { useStore, type Store } from '#src/runtime/store.ts';
+import { inForgePreview } from '#src/runtime/annotate.ts';
 
 /**
  * rpf dev's diagnostics dock: the same interaction as the real host's in-instance Diagnostics pill (written fresh
@@ -313,8 +314,9 @@ function Drawer({ problems }: { problems: DevProblem[] }) {
 export function DevDock({ problems: store }: { problems: Store<DevProblem[]> }) {
     const problems = useStore(store, (p) => p);
     const gen = useStore(genStore, (g) => g);
-    // In Forge's Preview (an iframe) annotations start from Forge's toolbar; on its own the dock offers them.
-    const standalone = window.parent === window;
+    // In Forge's Preview (an iframe) annotations start from Forge's toolbar; on its own, or in a component stage
+    // opened in a plain tab, the dock offers them.
+    const standalone = !inForgePreview();
     const [dock, setDockState] = React.useState<Dock>(readDock);
     const [open, setOpen] = React.useState(false);
     const [peek, setPeek] = React.useState(false);

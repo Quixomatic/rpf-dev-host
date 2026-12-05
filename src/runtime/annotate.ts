@@ -11,6 +11,11 @@ import {
     type PlacementSources,
 } from './annotate-context.ts';
 import {
+    ANNOTATE_MESSAGE,
+    acceptAnnotateMessage,
+    acceptAnnotateStart,
+} from '@quixomatic/rpf-core/annotations/channel.ts';
+import {
     annotationId,
     deviceOf,
     normalizeAnnotation,
@@ -27,9 +32,12 @@ import {
  * editor takes the comment: Enter adds it (T3's Attach), Ctrl/Cmd+Enter sends it, Esc cancels.
  *
  * Two hosts drive it:
- * - Forge's Preview tab (the page is its iframe): `{ type: 'rpf-annotate', op: 'start' | 'cancel', send }` messages
- *   from the parent; the result goes back to the parent as `{ type: 'rpf-annotate', op: 'submit', submission,
- *   annotation }`, and `op: 'state'` / `op: 'cancel'` report the mode.
+ * - Forge's Preview tab (the page is its iframe, or the component stage's iframe inside it, the stage relaying):
+ *   `{ type: 'rpf-annotate', op: 'start' | 'cancel', nonce, send }` messages from the parent; the result goes back
+ *   to the parent as `{ type: 'rpf-annotate', op: 'submit', nonce, submission, annotation }`, and `op: 'state'` /
+ *   `op: 'cancel'` report the mode. A start is taken only from the parent window at a loopback origin (or the
+ *   page's own, the stage); every later message in either direction carries the session's nonce and is dropped
+ *   once the session ends (rpf-core annotations/channel.ts).
  * - `rpf dev` in a plain browser (the dock's Annotate): the result is saved to the workspace (`POST
  *   /__rpf/annotations` → `.forge/annotations/<id>/`), where `rpf annotations` and the MCP's `annotation_read` find it.
  *
@@ -40,7 +48,6 @@ import {
 /** Studio's accent and its portal-wide violet. */
 const ACCENT = '#3b82f6';
 const PORTAL = '#8b5cf6';
-const MESSAGE = 'rpf-annotate';
 /** Pointer travel that turns a press into a region drag. */
 const DRAG_PX = 4;
 
@@ -120,7 +127,9 @@ const X_ICON =
     '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 
 let session: { teardown: (notify: boolean) => void } | null = null;
+/** The parent's origin and nonce while a session started by the parent runs ('' otherwise). */
 let parentOrigin = '';
+let sessionNonce = '';
 
 /** Six random hex characters. */
 function randomHex(): string {
@@ -129,10 +138,30 @@ function randomHex(): string {
     return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-/** Posts a message to the Forge frame around this page (only to the origin that started the session). */
+/**
+ * Posts a message of the running session to the frame around this page (Forge, or the stage relaying to it): only
+ * to the origin that started the session, with its nonce. Nothing goes out without a session started by the parent.
+ * @param msg the op and its fields
+ */
 function toParent(msg: Record<string, unknown>): void {
-    if (window.parent === window || !parentOrigin) return;
-    window.parent.postMessage({ type: MESSAGE, ...msg }, parentOrigin);
+    if (window.parent === window || !parentOrigin || !sessionNonce) return;
+    window.parent.postMessage({ ...msg, type: ANNOTATE_MESSAGE, nonce: sessionNonce }, parentOrigin);
+}
+
+/**
+ * Whether this page is inside Forge's Preview, where annotations start from Forge's toolbar. The component stage
+ * wraps the page in its own iframe, so a page whose parent is the stage is in Forge only when the stage is framed.
+ * @returns true in Forge's Preview, false in a plain browser tab (with or without the stage)
+ */
+export function inForgePreview(): boolean {
+    if (window.parent === window) return false;
+    try {
+        const parent = window.parent as any;
+        if (parent.__RPF_STAGE__) return parent.parent !== parent;
+    } catch {
+        // A cross-origin parent: Forge.
+    }
+    return true;
 }
 
 /** Where the dev host keeps placements right now (the structure can change between rebuilds). */
@@ -192,6 +221,21 @@ function pickAt(scope: Document | ShadowRoot, x: number, y: number, skip: (el: E
         return el;
     }
     return null;
+}
+
+/**
+ * Whether an element may be picked on this page: anywhere on a portal page; on the component stage's page only
+ * inside the stage frame (`[data-rp-stage]`, the component's rendered area), never the frame itself or its padding.
+ * Looked up per call: a structure rebuild re-renders the frame.
+ * @param el the element under the pointer
+ */
+function inStage(el: Element): boolean {
+    if (!boot().stage) return true;
+    const root = host.shadow?.querySelector('[data-rp-stage]');
+    if (!root || el === root) return false;
+    for (let cur: ElementLike | null = el as unknown as ElementLike; cur; cur = parentAcross(cur))
+        if ((cur as unknown) === root) return true;
+    return false;
 }
 
 /** The placement root around an element (Alt: the whole widget), or the element itself. */
@@ -481,7 +525,8 @@ function start(o: StartOptions): void {
         !!el.closest('[data-rpf-dock]');
     const targetAt = (e: MouseEvent): Element | null => {
         const el = pickAt(document, e.clientX, e.clientY, skip);
-        return el && e.altKey ? placementRoot(el) : el;
+        if (!el || !inStage(el)) return null;
+        return e.altKey ? placementRoot(el) : el;
     };
 
     let down: { x: number; y: number; shift: boolean; alt: boolean } | null = null;
@@ -626,9 +671,10 @@ function start(o: StartOptions): void {
         };
         const annotation = normalizeAnnotation(raw);
         if (!annotation) return;
-        teardown(false);
+        // The result goes out before the teardown, which ends the session (and its nonce).
         if (o.mode === 'forge') toParent({ op: 'submit', submission, annotation });
         else void saveToWorkspace(annotation);
+        teardown(false);
     };
 
     const listeners: [string, EventListener, AddEventListenerOptions][] = [
@@ -657,6 +703,8 @@ function start(o: StartOptions): void {
         session = null;
         toParent({ op: 'state', active: false });
         if (notify) toParent({ op: 'cancel' });
+        parentOrigin = '';
+        sessionNonce = '';
     };
     session = { teardown };
     toParent({ op: 'state', active: true });
@@ -696,28 +744,40 @@ async function saveToWorkspace(annotation: Annotation): Promise<void> {
 }
 
 /**
- * Installs annotation mode (once per page): the parent frame's messages (Forge's Preview) and
- * `window.__RPF_ANNOTATE__` for the dock and scripts.
+ * Installs annotation mode (once per page): the parent frame's messages (Forge's Preview, directly or through the
+ * component stage) and `window.__RPF_ANNOTATE__` for the dock and scripts.
  */
 export function installAnnotate(): void {
     const w = window as any;
     if (w.__RPF_ANNOTATE__) return;
     w.__RPF_ANNOTATE__ = {
-        version: 1,
-        /** @param o mode ('save' without Forge) and whether sending is allowed */
-        start: (o: StartOptions = { mode: window.parent === window ? 'save' : 'forge' }) => start(o),
+        version: 2,
+        /**
+         * Starts annotating to the workspace (the dock's Annotate). Forge's sessions start only by its message, so a
+         * script can't open one that posts to the parent.
+         */
+        start: () => start({ mode: 'save' }),
         cancel: () => session?.teardown(true),
         active: () => !!session,
         /** In Forge's Preview: annotations go to its composer, not the workspace. */
-        embedded: () => window.parent !== window,
+        embedded: inForgePreview,
     };
     window.addEventListener('message', (e: MessageEvent) => {
-        if (window.parent === window || e.source !== window.parent) return;
-        const d = e.data;
-        if (!d || typeof d !== 'object' || d.type !== MESSAGE) return;
-        if (d.op === 'start') {
+        if (window.parent === window) return;
+        const begin = acceptAnnotateStart(e, window.parent, location.origin);
+        if (begin) {
+            // A session already running ends quietly under its own nonce, before the new one takes over.
+            session?.teardown(false);
             parentOrigin = e.origin;
-            start({ mode: 'forge', send: !!d.send });
-        } else if (d.op === 'cancel' && e.origin === parentOrigin) session?.teardown(false);
+            sessionNonce = begin.nonce;
+            start({ mode: 'forge', send: !!begin.send });
+            return;
+        }
+        const m = acceptAnnotateMessage(e, {
+            origin: parentOrigin,
+            source: window.parent,
+            nonce: sessionNonce || null,
+        });
+        if (m?.op === 'cancel') session?.teardown(false);
     });
 }

@@ -3,6 +3,26 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.6 (unreleased)
+
+- Forge's "Point at it" now works on the component stage. The stage wraps the dev host in its own iframe, so
+  Forge's messages reached the stage page and stopped there. The stage now relays the session to the component
+  frame and the results back (`src/stage/relay.ts`): element and region picks, the cropped screenshot, the note,
+  the component that rendered it and the chat chip, as for portals. On the stage page only elements inside the
+  stage frame (`[data-rp-stage]`, the component's rendered area) can be picked, and the stage chrome dims while
+  you point.
+- Annotation messages are checked with the session's nonce, window and origin in both directions (rpf-core
+  `annotations/channel.ts`): a start only from the parent at a loopback origin, everything after it only with
+  that nonce, nothing once the session ends. `window.__RPF_ANNOTATE__.start()` (version 2) only saves to the
+  workspace; Forge sessions start only by Forge's message.
+- The dock's Annotate button now also shows on a component stage opened in a plain tab (`inForgePreview()`).
+- The stage sidebar, redone in Forge's look (its tokens, light and dark): boolean options are a switch at the
+  right of their label, with the label and description wrapping on the left; consistent field rows with
+  dividers; a section header per tab (Options, Context, Theme, and a new Server tab that replaces the footer);
+  selects name their default ("Default (Inset)"); number inputs show their range; JSON fields grow with their
+  content; Reset per field and "Reset all"; segmented tabs and width/mode controls. The form pieces live in
+  `src/stage/fields.tsx`. Tests: `test/units.ts` (the switch row, the relay).
+
 ## 1.0.5 (2026-12-05)
 
 - Synced `kit/types/host-kit.d.ts` (React Portal 1.88.2): `utilities:dnd-kit` declares its exports, the input

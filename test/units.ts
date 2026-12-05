@@ -1,8 +1,9 @@
 /**
  * Pure unit checks of the dev host (no browser): the runtime export list against portal-runtime.d.ts, param
  * conditions, the site URL format, route matching, the class extractor and the preview annotation's element
- * resolution (selector, placements, component, styles). These tables are public behavior, so
- * the same cases can run against the real host's exports later (plan §10).
+ * resolution (selector, placements, component, styles), the stage's options form (booleans as a switch at the
+ * right of their label) and the stage's annotation relay (nonce, origin, window, session). These tables are public
+ * behavior, so the same cases can run against the real host's exports later (plan §10).
  *
  *   bun run test/units.ts
  */
@@ -30,6 +31,12 @@ import {
     type ElementLike,
     type PlacementSources,
 } from '#src/runtime/annotate-context.ts';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { stageFields } from '@quixomatic/rpf-core/dev/schema-fields.ts';
+import { ANNOTATE_MESSAGE, annotateNonce } from '@quixomatic/rpf-core/annotations/channel.ts';
+import { fieldLayout, OptionsPanel } from '#src/stage/fields.tsx';
+import { createAnnotateRelay } from '#src/stage/relay.ts';
 
 let failures = 0;
 /** One assertion line. */
@@ -290,6 +297,161 @@ ok(
         !/position|margin|background-color|border-color|opacity/.test(styleText),
     styleText
 );
+
+/* ---------------- The stage's options form: booleans are a switch at the right of their label ---------------- */
+{
+    const fields = stageFields(
+        {
+            properties: {
+                showRail: {
+                    type: 'boolean',
+                    title: 'Collapsed side panel rail',
+                    description: 'While no panel is open, show a thin rail with the panels this page offers.',
+                },
+                frame: { type: 'string', enum: ['inset', 'flat'], enumNames: ['Inset', 'Flat'], default: 'inset' },
+                count: { type: 'integer', minimum: 1, maximum: 24 },
+            },
+        },
+        {}
+    );
+    ok(
+        'stage form: booleans lay out inline, everything else stacked',
+        fieldLayout('boolean') === 'inline' &&
+            (['text', 'textarea', 'number', 'integer', 'select', 'list', 'json', 'color'] as const).every(
+                (k) => fieldLayout(k) === 'stacked'
+            )
+    );
+    const html = renderToStaticMarkup(
+        React.createElement(OptionsPanel, { fields, value: { showRail: true }, onChange: () => {} })
+    );
+    const row = html.slice(html.indexOf('st-field st-field-inline'));
+    const textAt = row.indexOf('st-field-text');
+    const switchAt = row.indexOf('role="switch"');
+    ok(
+        'stage form: a boolean renders a switch, not a checkbox',
+        switchAt > 0 && !html.includes('type="checkbox"'),
+        html
+    );
+    ok(
+        'stage form: the switch comes after the label and description (right of them)',
+        textAt >= 0 && row.indexOf('Collapsed side panel rail') > textAt && row.indexOf('thin rail') < switchAt,
+        row.slice(0, 600)
+    );
+    ok(
+        'stage form: the label points at the switch, which reports its state',
+        /<label class="st-label" for="st-opt-showRail">/.test(row) &&
+            /<button type="button" role="switch" id="st-opt-showRail" aria-checked="true"/.test(row),
+        row.slice(0, 600)
+    );
+    ok('stage form: a set value offers Reset', row.slice(0, switchAt).includes('>Reset</button>'));
+    ok(
+        'stage form: a select names its default and the enumNames labels',
+        html.includes('>Default (Inset)</option>') && html.includes('>Flat</option>'),
+        html
+    );
+    ok('stage form: a number shows its range', html.includes('placeholder="1 to 24"'), html);
+    ok('stage form: the section header', html.includes('<h2 class="st-section-title">Options</h2>'));
+}
+
+/* ---------------- The stage's annotation relay (Forge ↔ stage ↔ component frame) ---------------- */
+{
+    /** A window that records what is posted to it. */
+    const win = (name: string) => {
+        const got: { message: any; origin: string }[] = [];
+        return { name, got, postMessage: (message: unknown, origin: string) => got.push({ message, origin }) };
+    };
+    const forge = win('forge');
+    const frame = win('frame');
+    const own = 'http://127.0.0.1:4791';
+    const forgeOrigin = 'http://127.0.0.1:4792';
+    const states: boolean[] = [];
+    let focused = 0;
+    const relay = createAnnotateRelay({
+        parent: forge,
+        frame: () => frame,
+        origin: own,
+        onActive: (a) => states.push(a),
+        focusFrame: () => focused++,
+    });
+    const nonce = annotateNonce();
+    const msg = (data: Record<string, unknown>) => ({ type: ANNOTATE_MESSAGE, nonce, ...data });
+
+    ok(
+        'relay: a frame message before any session is dropped',
+        !relay.onMessage({ origin: own, source: frame, data: msg({ op: 'submit' }) }) && !forge.got.length
+    );
+    ok(
+        'relay: a start from a remote origin is dropped',
+        !relay.onMessage({ origin: 'https://evil.example', source: forge, data: msg({ op: 'start' }) }) &&
+            !frame.got.length
+    );
+    relay.onMessage({ origin: forgeOrigin, source: forge, data: msg({ op: 'start', send: true, extra: 'x' }) });
+    const fwd = frame.got[0];
+    ok(
+        "relay: Forge's start goes to the frame at the page's own origin, known fields only",
+        fwd &&
+            fwd.origin === own &&
+            fwd.message.op === 'start' &&
+            fwd.message.nonce === nonce &&
+            fwd.message.send === true &&
+            !('extra' in fwd.message),
+        fwd
+    );
+    ok('relay: the session is on and the frame focused', relay.active() && states[0] === true && focused === 1);
+    ok(
+        'relay: a frame message with another nonce is dropped',
+        !relay.onMessage({ origin: own, source: frame, data: msg({ op: 'submit', nonce: annotateNonce() }) })
+    );
+    ok(
+        'relay: a message from Forge as if from the frame is dropped',
+        !relay.onMessage({ origin: forgeOrigin, source: frame, data: msg({ op: 'submit' }) })
+    );
+    relay.onMessage({ origin: own, source: frame, data: msg({ op: 'state', active: true }) });
+    relay.onMessage({
+        origin: own,
+        source: frame,
+        data: msg({ op: 'submit', submission: 'send', annotation: { id: 'a' } }),
+    });
+    const up = forge.got.map((g) => g.message.op + '@' + g.origin).join();
+    ok(
+        'relay: the frame state and submit go up to Forge’s origin',
+        up === `state@${forgeOrigin},submit@${forgeOrigin}`,
+        up
+    );
+    ok(
+        'relay: the submit carries the annotation and the nonce',
+        forge.got[1]?.message.annotation?.id === 'a' && forge.got[1]?.message.nonce === nonce
+    );
+    ok('relay: a submit ends the session', !relay.active() && states.at(-1) === false);
+    ok(
+        'relay: messages after the session are dropped',
+        !relay.onMessage({ origin: own, source: frame, data: msg({ op: 'submit' }) }) && forge.got.length === 2
+    );
+
+    // A second session, ended by a frame reload: Forge hears a cancel.
+    const n2 = annotateNonce();
+    relay.onMessage({ origin: forgeOrigin, source: forge, data: { type: ANNOTATE_MESSAGE, op: 'start', nonce: n2 } });
+    relay.frameLoaded();
+    const last = forge.got.at(-1)?.message;
+    ok(
+        'relay: a frame reload cancels the session in Forge',
+        last?.op === 'cancel' && last?.nonce === n2 && !relay.active()
+    );
+
+    // A third, cancelled from Forge: the frame hears it.
+    const n3 = annotateNonce();
+    relay.onMessage({ origin: forgeOrigin, source: forge, data: { type: ANNOTATE_MESSAGE, op: 'start', nonce: n3 } });
+    relay.onMessage({ origin: forgeOrigin, source: forge, data: { type: ANNOTATE_MESSAGE, op: 'cancel', nonce: n3 } });
+    ok(
+        "relay: Forge's cancel goes to the frame and ends the session",
+        frame.got.at(-1)?.message.op === 'cancel' && !relay.active()
+    );
+    const lone = createAnnotateRelay({ parent: null, frame: () => frame, origin: own });
+    ok(
+        'relay: a stage in a plain tab relays nothing',
+        !lone.onMessage({ origin: own, source: frame, data: msg({ op: 'state', active: true }) })
+    );
+}
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);
