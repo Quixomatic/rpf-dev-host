@@ -3,6 +3,11 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.5 (unreleased)
+
+- Synced `kit/types/host-kit.d.ts` (React Portal 1.88.2): `utilities:dnd-kit` declares its exports, the input
+  components take `ref`, `SelectValue` takes a render function as children (types only; no runtime change).
+
 ## 1.0.4 (2026-12-04)
 
 - Lockstep release with the other rpf packages (rpf-core 1.0.4: workspace editor types, `rpf types`). No changes in this package.
