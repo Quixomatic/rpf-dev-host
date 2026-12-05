@@ -3,6 +3,10 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.7 (unreleased)
+
+- Lockstep release with the other rpf packages (rpf-forge 1.0.7: the Build plan tab). No changes in this package.
+
 ## 1.0.6 (2026-12-05)
 
 - Forge's "Point at it" now works on the component stage. The stage wraps the dev host in its own iframe, so
