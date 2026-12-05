@@ -1,5 +1,5 @@
 {
-    "hostVersion": "1.88.2",
+    "hostVersion": "1.88.3",
     "specifiers": [
         "components:accordion",
         "components:alert",
