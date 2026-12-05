@@ -28,7 +28,16 @@ body { font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Seg
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .st-root { display: flex; flex-direction: column; height: 100%; }
-.st-loading { padding: 48px; color: var(--muted-fg); }
+.st-loading { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 48px; color: var(--muted-fg); text-align: center; }
+.st-loading strong { color: var(--fg); font-weight: 500; }
+/* Loading states wait 150 ms before they show (fast loads never flash), then fade in. */
+.st-wait { opacity: 0; animation: st-reveal .18s ease-out 150ms forwards; }
+@keyframes st-reveal { to { opacity: 1; } }
+.st-ring { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--muted-fg);
+  animation: st-spin .9s linear infinite; }
+@keyframes st-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .st-wait { animation-duration: 1ms; } .st-ring { animation-duration: 2.5s; } }
 
 /* Top bar */
 .st-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border);
@@ -156,7 +165,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .st-stage { flex: 1; min-width: 0; overflow: auto; background: var(--stage); display: flex; justify-content: center; padding: 16px; }
 .st-frame-wrap { display: flex; flex-direction: column; height: 100%; max-width: 100%; flex: none; }
 .st-size { text-align: center; color: var(--muted-fg); font-size: 11px; padding-bottom: 4px; font-variant-numeric: tabular-nums; }
+.st-frame-box { position: relative; flex: 1; display: flex; min-height: 0; }
 .st-frame { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.st-frame-loading { position: absolute; inset: 1px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; border-radius: var(--radius); background: var(--card); color: var(--muted-fg); font-size: 12px; }
 
 /* While Forge's "Point at it" runs in the frame, the chrome steps back: only the component can be picked. */
 .st-pointing .st-bar, .st-pointing .st-side { opacity: .45; transition: opacity .15s; }

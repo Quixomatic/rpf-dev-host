@@ -13,6 +13,7 @@ import { stageFields } from '@quixomatic/rpf-core/dev/schema-fields.ts';
 import { STAGE_CSS } from './styles.ts';
 import { FieldRow, OptionsPanel, SectionHeader } from './fields.tsx';
 import { createAnnotateRelay, type AnnotateRelay } from './relay.ts';
+import { DEV_READY_MESSAGE } from '@quixomatic/rpf-core/dev/phase.ts';
 
 /**
  * The component stage chrome (served at /__rpf/stage in a component workspace, .plans/component-workspaces.md §5):
@@ -66,6 +67,8 @@ function Stage() {
     const [tab, setTab] = React.useState<Tab>('options');
     const [frameKey, setFrameKey] = React.useState(0);
     const [pointing, setPointing] = React.useState(false);
+    // The component frame is loading (a new URL or a reload): a centered loader covers it until its load event.
+    const [frameLoading, setFrameLoading] = React.useState(true);
     const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
     const frameRef = React.useRef<HTMLIFrameElement>(null);
     const relayRef = React.useRef<AnnotateRelay | null>(null);
@@ -84,7 +87,19 @@ function Stage() {
             relay.onMessage(e);
         };
         window.addEventListener('message', onMessage);
+        // The component frame has drawn (the dev host's ready message): its loader goes.
+        const onReady = (e: MessageEvent) => {
+            if (
+                e.origin === location.origin &&
+                e.source === frameRef.current?.contentWindow &&
+                e.data &&
+                e.data.type === DEV_READY_MESSAGE
+            )
+                setFrameLoading(false);
+        };
+        window.addEventListener('message', onReady);
         return () => {
+            window.removeEventListener('message', onReady);
             window.removeEventListener('message', onMessage);
             relay.frameLoaded();
             relayRef.current = null;
@@ -100,6 +115,8 @@ function Stage() {
             setState(cleanStageState(i.state));
             applyMode(i.state.mode);
             setError('');
+            // Forge's Preview drops its own loader once the stage has drawn (the stage covers its frame itself).
+            if (window.parent !== window) window.parent.postMessage({ type: DEV_READY_MESSAGE }, '*');
         } catch (e) {
             setError(String((e as Error).message));
         }
@@ -135,7 +152,25 @@ function Stage() {
         [info]
     );
 
-    if (!info) return <div className="st-loading">{error || 'Loading the stage…'}</div>;
+    if (!info)
+        return error ? (
+            <div className="st-loading" role="alert">
+                <strong>Couldn't open the stage</strong>
+                <span className="st-desc">{error}</span>
+                <button
+                    type="button"
+                    className="st-btn st-btn-sm"
+                    onClick={() => load(new URLSearchParams(location.search).get('c') || undefined)}
+                >
+                    Retry
+                </button>
+            </div>
+        ) : (
+            <div className="st-loading st-wait" role="status" aria-busy="true">
+                <span className="st-ring" aria-hidden="true" />
+                Loading the stage…
+            </div>
+        );
     const comp = info.components.find((c) => c.uniqueId === info.current);
     const width = stageWidthPx(state.width);
     const src = stageUrl(info.slug, state.params);
@@ -250,19 +285,41 @@ function Stage() {
                 <main className="st-stage">
                     <div className="st-frame-wrap" style={width ? { width: width + 'px' } : { width: '100%' }}>
                         {width ? <div className="st-size">{width} px</div> : null}
-                        <iframe
-                            key={frameKey + ':' + src}
-                            ref={frameRef}
-                            className="st-frame"
-                            title="Component"
-                            src={src}
-                            onLoad={() => relayRef.current?.frameLoaded()}
-                        />
+                        <div className="st-frame-box">
+                            <FrameLoading key={frameKey + ':' + src} onDone={setFrameLoading} />
+                            <iframe
+                                key={frameKey + ':' + src}
+                                ref={frameRef}
+                                className="st-frame"
+                                title="Component"
+                                src={src}
+                                onLoad={() => {
+                                    setFrameLoading(false);
+                                    relayRef.current?.frameLoaded();
+                                }}
+                            />
+                            {frameLoading ? (
+                                <div className="st-frame-loading st-wait" role="status" aria-busy="true">
+                                    <span className="st-ring" aria-hidden="true" />
+                                    Loading {comp ? comp.name : 'the component'}…
+                                </div>
+                            ) : null}
+                        </div>
                     </div>
                 </main>
             </div>
         </div>
     );
+}
+
+/**
+ * Marks the frame as loading whenever it is remounted (a new URL or a reload); the frame's load event clears it.
+ * @param props.onDone sets the loading flag
+ */
+function FrameLoading(props: { onDone: (loading: boolean) => void }) {
+    const { onDone } = props;
+    React.useEffect(() => onDone(true), [onDone]);
+    return null;
 }
 
 /**

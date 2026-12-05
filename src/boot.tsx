@@ -16,6 +16,7 @@ import { clearInitCache } from './runtime/server.ts';
 import { DevApp, problemsStore } from './shell/app.tsx';
 import { installAgentHooks } from './runtime/agent.ts';
 import { installAnnotate } from './runtime/annotate.ts';
+import { DEV_READY_MESSAGE } from '@quixomatic/rpf-core/dev/phase.ts';
 import { ensureThemeFonts } from './kit-shims/fonts.ts';
 import { hasShadowInputs, normalizeShadowToken, shadowDeclarations } from '@quixomatic/rpf-core/dev/shadows.ts';
 import { setWidgetWrapper } from './registry.ts';
@@ -126,6 +127,10 @@ async function main(): Promise<void> {
     });
 
     ReactDOMClient.createRoot(mount).render(<DevApp />);
+    // A frame around this page (Forge's Preview, the component stage) shows a loader until the page has drawn: tell
+    // it once the first render is on screen. The message carries nothing but its type, so any parent may hear it.
+    if (window.parent !== window)
+        requestAnimationFrame(() => setTimeout(() => window.parent.postMessage({ type: DEV_READY_MESSAGE }, '*'), 0));
     (window as any).__RPF_DEV__ = { host, version: '0.1.0', ready: true };
     // Preview annotations: Forge's Preview starts them by message; the dock's Annotate without Forge.
     installAnnotate();

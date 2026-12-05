@@ -23,6 +23,12 @@ every release round gives all of them the same version.
   content; Reset per field and "Reset all"; segmented tabs and width/mode controls. The form pieces live in
   `src/stage/fields.tsx`. Tests: `test/units.ts` (the switch row, the relay).
 
+- The dev host page posts `{ type: 'rpf-dev-ready' }` to the frame around it after its first render, so Forge's
+  Preview and the component stage drop their "Loading the page…" loader when the page has drawn.
+- The stage's loading states: "Loading the stage…" (or the error and Retry when its info can't be read) and a
+  centered loader over the component frame until it has drawn. They wait 150 ms before showing, so a fast load
+  shows nothing; reduced motion slows the ring and drops the fade.
+
 ## 1.0.5 (2026-12-05)
 
 - Synced `kit/types/host-kit.d.ts` (React Portal 1.88.2): `utilities:dnd-kit` declares its exports, the input
