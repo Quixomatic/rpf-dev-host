@@ -3,6 +3,15 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.8 (unreleased)
+
+- Kit synced from React Portal 1.89.0: `components:rich-text` gains `openUrl(url, { newTab })`,
+  which navigates from code only when `safeUrl` allows the URL (security audit M3), and `safeUrl` accepts `'link'` /
+  `'image'` as aliases of `'href'` / `'src'`. The sync copies `kit/components/ui/rich-text.jsx` and
+  `kit/types/host-kit.d.ts` (rpf-core's `types/host-kit.d.ts` too). The seeded search, catalog search bar, form,
+  g_form / g_list, message and reference field components import `openUrl`, so `rpf dev` needs the synced kit to
+  run them. `kit/host-facts.json` updated. No dev-host code change.
+
 ## 1.0.7 (2026-12-05)
 
 - Lockstep release with the other rpf packages (rpf-forge 1.0.7: the Build plan tab). No changes in this package.

@@ -6,6 +6,7 @@ import { cn } from 'cn';
 //
 //   <RichText html={value} />                 sanitised, themed (rp-prose) block
 //   sanitizeHtml(html, options?)              allow-listed tags/attributes, safe URLs, safe links
+//   safeUrl(url, kind?) / openUrl(url, opts?) one URL checked / navigated to only when safe
 //   htmlToText(html) / isHtmlEmpty(html)      plain text (lists, counters) / "nothing to show"
 //   findUnsupportedHtml(html)                 formatting the editor's schema would drop
 //
@@ -60,8 +61,14 @@ const PLATFORM_RELATIVE = /^[a-z0-9_]+\.do([?#]|$)/i;
  * Normalise and check a URL attribute. Returns the safe URL, or null to drop the attribute.
  * Relative URLs are allowed; absolute ones need an allowed scheme (no javascript:, vbscript:,
  * data: except base64 raster images in img src, file:, blob:…).
+ * @param {unknown} value the URL
+ * @param {'href' | 'src' | 'link' | 'image'} [kind] 'href' (alias 'link'): http(s), mailto, tel; 'src' (alias 'image'): http(s), base64 raster data: images
+ * @param {{ allowDataImages?: boolean }} [options] allowDataImages: false refuses data: images for 'src'
+ * @returns {string | null} the URL to use, or null when it isn't safe
  */
 export function safeUrl(value, kind = 'href', options = {}) {
+    // 'image' and 'link' are the names the kit's type declarations used; they mean 'src' and 'href'.
+    if (kind === 'image') kind = 'src';
     const raw = String(value == null ? '' : value).trim();
     if (!raw) return null;
     // Browsers ignore tabs/newlines and leading control characters inside the scheme ("java\nscript:").
@@ -78,6 +85,23 @@ export function safeUrl(value, kind = 'href', options = {}) {
     if (probe.indexOf('\\') >= 0) return null;
     if (PLATFORM_RELATIVE.test(raw)) return '/' + raw;
     return raw;
+}
+
+/**
+ * Navigate to a URL from code (window.location.assign / window.open) only when safeUrl allows it as a link:
+ * http(s), mailto, tel or relative. Anything else (javascript:, data:, vbscript:…) does nothing, so record values
+ * such as a catalog content item's URL can't run script when picked. JSX hrefs don't need this (React blocks
+ * javascript: there); imperative navigations do.
+ * @param {string} url the target URL (may be untrusted)
+ * @param {{ newTab?: boolean }} [options] newTab: open in a new tab with noopener (default: this tab)
+ * @returns {boolean} true when it navigated, false when the URL was empty or refused
+ */
+export function openUrl(url, options = {}) {
+    const safe = safeUrl(url, 'href');
+    if (safe === null || typeof window === 'undefined') return false;
+    if (options && options.newTab) window.open(safe, '_blank', 'noopener');
+    else window.location.assign(safe);
+    return true;
 }
 
 function isExternal(href) {
