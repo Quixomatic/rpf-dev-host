@@ -3,7 +3,7 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
-## 1.0.8 (unreleased)
+## 1.0.8 (2026-12-06)
 
 - Kit synced from React Portal 1.89.0: `components:rich-text` gains `openUrl(url, { newTab })`,
   which navigates from code only when `safeUrl` allows the URL (security audit M3), and `safeUrl` accepts `'link'` /
