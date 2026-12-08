@@ -3,6 +3,11 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.9 (unreleased)
+
+- Kit synced from React Portal 1.92.0: `portal-runtime.d.ts` and `host-kit.d.ts` gain `@effects` JSDoc tags
+  (`pure`, `read`, `write`) on the runtime hooks and kit utilities; no API change.
+
 ## 1.0.8 (2026-12-06)
 
 - Kit synced from React Portal 1.89.0: `components:rich-text` gains `openUrl(url, { newTab })`,

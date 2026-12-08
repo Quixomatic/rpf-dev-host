@@ -318,8 +318,8 @@
         },
         "kit/host-facts.json": {
             "source": "react-portal/packages/portal-host/",
-            "sourceSha": "a80dde62fa3952b1227d108eee6d5dfc19ab9bc4fd36d7fce5ea2963db339135",
-            "copySha": "a80dde62fa3952b1227d108eee6d5dfc19ab9bc4fd36d7fce5ea2963db339135"
+            "sourceSha": "9ae6dd35b597e72c6f5529be15bab4683f2ef516a3042f732f03e2be9a536083",
+            "copySha": "9ae6dd35b597e72c6f5529be15bab4683f2ef516a3042f732f03e2be9a536083"
         },
         "kit/portal-code.js": {
             "source": "react-portal/packages/portal-host/src/portal-code.js",
@@ -333,13 +333,13 @@
         },
         "kit/types/host-kit.d.ts": {
             "source": "react-portal/packages/portal-host/types/host-kit.d.ts",
-            "sourceSha": "3033176f22e66d3c636614a336730454c2cc75d29db00ff7247a755d9408b270",
-            "copySha": "3033176f22e66d3c636614a336730454c2cc75d29db00ff7247a755d9408b270"
+            "sourceSha": "e73bc4a5eebcedb1ec36675651eb82b44bb0b114a59b5854ff56f5bbb5a69298",
+            "copySha": "e73bc4a5eebcedb1ec36675651eb82b44bb0b114a59b5854ff56f5bbb5a69298"
         },
         "kit/types/portal-runtime.d.ts": {
             "source": "react-portal/packages/portal-host/types/portal-runtime.d.ts",
-            "sourceSha": "477ae05833d431fe96c5d78b1d29add8dc45f084e5cc3e1d9e69e29300427821",
-            "copySha": "477ae05833d431fe96c5d78b1d29add8dc45f084e5cc3e1d9e69e29300427821"
+            "sourceSha": "0224a12d0728893d8b5e4936a1b485502948d925ef7d549c1528dd1f99ea81ed",
+            "copySha": "0224a12d0728893d8b5e4936a1b485502948d925ef7d549c1528dd1f99ea81ed"
         }
     }
 }
