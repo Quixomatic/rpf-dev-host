@@ -318,8 +318,8 @@
         },
         "kit/host-facts.json": {
             "source": "react-portal/packages/portal-host/",
-            "sourceSha": "9ae6dd35b597e72c6f5529be15bab4683f2ef516a3042f732f03e2be9a536083",
-            "copySha": "9ae6dd35b597e72c6f5529be15bab4683f2ef516a3042f732f03e2be9a536083"
+            "sourceSha": "95dd01b7411c30c39391dce3b53c9cc18c53930b3277f18dfbe64c10438c1cfb",
+            "copySha": "95dd01b7411c30c39391dce3b53c9cc18c53930b3277f18dfbe64c10438c1cfb"
         },
         "kit/portal-code.js": {
             "source": "react-portal/packages/portal-host/src/portal-code.js",
