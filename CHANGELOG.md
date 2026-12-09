@@ -3,6 +3,11 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.10 (unreleased)
+
+- Lockstep release with the other rpf packages (rpf-core/rpf-mcp 1.0.10: ref snapshots and real click and form
+  checks in the dev browser). No changes in this package.
+
 ## 1.0.9 (2026-12-08)
 
 - Kit synced from React Portal 1.92.0: `portal-runtime.d.ts` and `host-kit.d.ts` gain `@effects` JSDoc tags
