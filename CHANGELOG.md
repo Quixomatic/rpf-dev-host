@@ -5,8 +5,7 @@ every release round gives all of them the same version.
 
 ## 1.0.10 (unreleased)
 
-- Lockstep release with the other rpf packages (rpf-core/rpf-mcp 1.0.10: ref snapshots and real click and form
-  checks in the dev browser). No changes in this package.
+- Kit synced from React Portal 1.93.0: `host-facts.json` reports host version 1.93.0; no API change.
 
 ## 1.0.9 (2026-12-08)
 
