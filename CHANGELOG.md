@@ -3,6 +3,10 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.13 (unreleased)
+
+- Host facts synced from React Portal 1.95.1.
+
 ## 1.0.12 (2026-12-11)
 
 - Host facts synced from React Portal 1.94.0.
