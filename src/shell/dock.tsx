@@ -317,6 +317,8 @@ export function DevDock({ problems: store }: { problems: Store<DevProblem[]> }) 
     // In Forge's Preview (an iframe) annotations start from Forge's toolbar; on its own, or in a component stage
     // opened in a plain tab, the dock offers them.
     const standalone = !inForgePreview();
+    // The agent's read-only browser can't save one (the server refuses it), so the button isn't offered there.
+    const readOnly = useStore(bootStore, (b) => !!b?.readOnly);
     const [dock, setDockState] = React.useState<Dock>(readDock);
     const [open, setOpen] = React.useState(false);
     const [peek, setPeek] = React.useState(false);
@@ -555,7 +557,7 @@ export function DevDock({ problems: store }: { problems: Store<DevProblem[]> }) 
                                 </span>
                             ) : null}
                         </button>
-                        {standalone && (
+                        {standalone && !readOnly && (
                             <button
                                 type="button"
                                 onClick={() => {
