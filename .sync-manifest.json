@@ -228,8 +228,8 @@
         },
         "kit/components/ui/rich-text.jsx": {
             "source": "react-portal/packages/portal-host/src/components/ui/rich-text.jsx",
-            "sourceSha": "01c8864892d2453060782f2cecbe0caa95000b0a8769e7ca1fa56fc06324bd1e",
-            "copySha": "01c8864892d2453060782f2cecbe0caa95000b0a8769e7ca1fa56fc06324bd1e"
+            "sourceSha": "413aa04ffdd1efeca34cd276bc28a26a9849302955999d80464509642647af91",
+            "copySha": "413aa04ffdd1efeca34cd276bc28a26a9849302955999d80464509642647af91"
         },
         "kit/components/ui/scroll-row.jsx": {
             "source": "react-portal/packages/portal-host/src/components/ui/scroll-row.jsx",
@@ -318,8 +318,8 @@
         },
         "kit/host-facts.json": {
             "source": "react-portal/packages/portal-host/",
-            "sourceSha": "fdbc7ffb99f98b6742da7d79ef6c94585e2157d36d07853ad6283c8ebd9a6fef",
-            "copySha": "fdbc7ffb99f98b6742da7d79ef6c94585e2157d36d07853ad6283c8ebd9a6fef"
+            "sourceSha": "2a5855216c586dfb5299a7655fcfbcd230b4fb41e03b8aa8a471558f6b4e3acd",
+            "copySha": "2a5855216c586dfb5299a7655fcfbcd230b4fb41e03b8aa8a471558f6b4e3acd"
         },
         "kit/portal-code.js": {
             "source": "react-portal/packages/portal-host/src/portal-code.js",
@@ -333,8 +333,8 @@
         },
         "kit/types/host-kit.d.ts": {
             "source": "react-portal/packages/portal-host/types/host-kit.d.ts",
-            "sourceSha": "e73bc4a5eebcedb1ec36675651eb82b44bb0b114a59b5854ff56f5bbb5a69298",
-            "copySha": "e73bc4a5eebcedb1ec36675651eb82b44bb0b114a59b5854ff56f5bbb5a69298"
+            "sourceSha": "1946d9a0fa97658400e883c5870d0e1901baf7629bc32f69c6ba472c30113b6b",
+            "copySha": "1946d9a0fa97658400e883c5870d0e1901baf7629bc32f69c6ba472c30113b6b"
         },
         "kit/types/portal-runtime.d.ts": {
             "source": "react-portal/packages/portal-host/types/portal-runtime.d.ts",

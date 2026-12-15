@@ -5,6 +5,7 @@ import { cn } from 'cn';
 // by components:rich-text-editor on paste and on output). Generic: no record or field logic.
 //
 //   <RichText html={value} />                 sanitised, themed (rp-prose) block
+//   <RichText trustedHtml={clean} />          HTML you already sanitised, shown as it is
 //   sanitizeHtml(html, options?)              allow-listed tags/attributes, safe URLs, safe links
 //   safeUrl(url, kind?) / openUrl(url, opts?) one URL checked / navigated to only when safe
 //   htmlToText(html) / isHtmlEmpty(html)      plain text (lists, counters) / "nothing to show"
@@ -291,25 +292,30 @@ export function findUnsupportedHtml(html) {
 }
 
 /**
- * Read-only rich text: sanitised HTML in the theme's prose styles. Links open safely; images are
+ * Read-only rich text: sanitized HTML in the theme's prose styles. Links open safely; images are
  * capped at the container width.
  *
  *   <RichText html={value} />                         block
  *   <RichText html={value} size="sm" className="…" />
- *   <RichText html={value} sanitize={false} />        only for HTML you already sanitised
+ *   <RichText trustedHtml={clean} />                  shown as it is: only for output of sanitizeHtml(…)
+ *
+ * `html` is always sanitized; no other prop turns that off.
  */
-function RichText({ html, as = 'div', size = 'default', className, sanitize = true, sanitizeOptions, ...props }) {
+function RichText({ html, trustedHtml, as = 'div', size = 'default', className, sanitizeOptions, ...props }) {
     const clean = React.useMemo(
-        () => (sanitize ? sanitizeHtml(html, sanitizeOptions) : String(html || '')),
-        [html, sanitize, sanitizeOptions]
+        () => (trustedHtml === undefined ? sanitizeHtml(html, sanitizeOptions) : String(trustedHtml || '')),
+        [html, trustedHtml, sanitizeOptions]
     );
+    // Dropped by name: the old opt-out means nothing now, and React would warn about it on a DOM element.
+    const { sanitize, ...rest } = props;
     const Tag = as;
+    // Forwarded props come first, so none of them (a passed dangerouslySetInnerHTML) can replace the clean HTML.
     return (
         <Tag
+            {...rest}
             data-slot="rich-text"
             className={cn('rp-prose', size === 'sm' ? 'rp-prose-sm' : '', className)}
             dangerouslySetInnerHTML={{ __html: clean }}
-            {...props}
         />
     );
 }
