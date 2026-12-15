@@ -3,6 +3,10 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.15 (unreleased)
+
+- Lockstep release with the other rpf packages. No changes in this package.
+
 ## 1.0.14 (2026-12-15)
 
 - The dock's Annotate button isn't offered in a read-only browser, where nothing can be saved.
