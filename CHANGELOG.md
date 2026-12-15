@@ -3,7 +3,7 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
-## 1.0.14 (unreleased)
+## 1.0.14 (2026-12-15)
 
 - The dock's Annotate button isn't offered in a read-only browser, where nothing can be saved.
 - Kit synced from React Portal 1.96.0: `RichText` always sanitizes `html`; `trustedHtml` replaces `sanitize={false}`.
