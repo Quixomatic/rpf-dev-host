@@ -3,6 +3,10 @@
 All notable changes to @quixomatic/rpf-dev-host. The public rpf packages are released in lockstep:
 every release round gives all of them the same version.
 
+## 1.0.16 (unreleased)
+
+- Lockstep release with the other rpf packages. No changes in this package.
+
 ## 1.0.15 (2026-12-15)
 
 - Lockstep release with the other rpf packages. No changes in this package.
